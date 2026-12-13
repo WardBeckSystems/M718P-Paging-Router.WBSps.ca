@@ -139,7 +139,7 @@ export class PagingView {
     <span class="mf-lbl">ZONES</span>
     <span class="pg-scr" data-pg-zones="${st.n}" role="button" tabindex="0" title="${esc(`ZONES ${zones}: click to pick a group`)}">${dotName(zones, 8, '', 'red')}</span>
     <span class="mf-lbl">MIC</span>
-    <span class="pg-scr" data-pg-src="${st.n}" role="button" tabindex="0" title="${esc(`MIC: ${st.src || 'none'}. Click to pick the flow it pages from`)}">${dotName(st.src ? st.src.replace(/^wbs-/, '') : '-', 8, '', 'red')}</span>
+    <span class="pg-scr" data-pg-src="${st.n}" role="button" tabindex="0" title="${esc(`MIC: ${st.src || 'none'}. Click to pick the flow it pages from`)}">${dotName(st.src ? st.src.replace(/^wbs-(coms-)?/, '').toUpperCase() : '-', 8, '', 'red')}</span>
     <span class="mf-lbl">PRIORITY</span>
     <div class="pg-pris">${this.priorities(`data-pg-pri="${st.n}" data-pg-p`, st.priority)}</div>
     <div class="pg-lamps">

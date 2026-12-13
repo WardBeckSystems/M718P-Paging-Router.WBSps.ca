@@ -1,0 +1,9 @@
+{
+  "views": [
+    {"view": "paging", "minModules": 10, "models": ["M718P"], "selectors": {"[data-pg-talk]": 8, ".pg-zone": 16}}
+  ],
+  "rust": {"crates": ["wbs-paging"]},
+  "api": [
+    {"path": "/api/paging", "keys": ["zones", "active", "queue", "stations", "groups", "messages"]}
+  ]
+}

@@ -1,0 +1,25 @@
+# Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+# The M718P Paging Router (the XTM's PLACEMENT ▸ PAGING): page stations to the sixteen PA zones by priority, a queue,
+# a pre-announce chime, stored messages; one mono MXL flow per zone, the venue zones' talkback. A Tap plugin: built in
+# the Ward-Beck Audio Tap's workspace (modules/Paging-Router.WBSps.ca/rust).
+[package]
+name = "wbs-paging"
+description = "The M718P Paging Router: page stations (turrets, any flow, stored messages) to 16 PA zones by 4 priorities, queued, with a chime"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+wbs-generators.workspace = true
+wbs-log.workspace = true
+wbs-mxl.workspace = true
+wbs-plugin.workspace = true
+wbs-rackio.workspace = true
+wbs-tally.workspace = true
+# the stored messages, decoded as the Cart Library decodes its carts (WAV, AIFF, FLAC, MP3, AAC / M4A, ALAC, Ogg Vorbis)
+symphonia = { version = "0.5", default-features = false, features = ["wav", "aiff", "pcm", "adpcm", "flac", "mp3", "aac", "isomp4", "alac", "ogg", "vorbis"] }
+
+[build-dependencies]
+wbs-plugin-build.workspace = true

@@ -14,9 +14,9 @@
       "guide": [
         "PICK the microphone at MIC.",
         "PICK a group at ZONES.",
-        "PUSH a PRIORITY key. 1 goes first.",
-        "PUSH CHIME for two notes before you.",
-        "HOLD TALK and speak.",
+        "PUSH PRIORITY 3. Keep 1 for life safety.",
+        "WATCH CHIME. Lit: two notes play before you.",
+        "HOLD TALK. Speak after the chime.",
         "WATCH LIVE turn green. QUEUE means wait."
       ]
     },
@@ -53,9 +53,9 @@
       "guide": [
         "PUSH NEXT to find the MESSAGE.",
         "PICK a group at ZONES.",
-        "PUSH a PRIORITY key. 1 goes first.",
+        "PUSH PRIORITY 3. Keep 1 for life safety.",
         "PUSH PLAY. The chime comes first.",
-        "LISTEN: the message plays once."
+        "WATCH the lamps at PAGING ZONES light up."
       ]
     }
   ]

@@ -42,9 +42,9 @@ Open the XTM at [#paging](https://xtm.wbsps.ca/#paging). The [Ward-Beck Audio Ta
 
 1. PICK the microphone at MIC.
 2. PICK a group at ZONES.
-3. PUSH a PRIORITY key. 1 goes first.
-4. PUSH CHIME for two notes before you.
-5. HOLD TALK and speak.
+3. PUSH PRIORITY 3. Keep 1 for life safety.
+4. WATCH CHIME. Lit: two notes play before you.
+5. HOLD TALK. Speak after the chime.
 6. WATCH LIVE turn green. QUEUE means wait.
 
 **M718P Paging Zones**
@@ -59,9 +59,9 @@ Open the XTM at [#paging](https://xtm.wbsps.ca/#paging). The [Ward-Beck Audio Ta
 
 1. PUSH NEXT to find the MESSAGE.
 2. PICK a group at ZONES.
-3. PUSH a PRIORITY key. 1 goes first.
+3. PUSH PRIORITY 3. Keep 1 for life safety.
 4. PUSH PLAY. The chime comes first.
-5. LISTEN: the message plays once.
+5. WATCH the lamps at PAGING ZONES light up.
 <!-- /made:use -->
 
 Open **PLAYOUT ▸ PAGING** in the XTM.

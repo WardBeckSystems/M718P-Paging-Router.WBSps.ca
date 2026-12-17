@@ -96,7 +96,7 @@ page.
 | M718P | in | `wbs-coms-zone1`, `wbs-coms-zone2`, `wbs-coms-zone3`, `wbs-coms-zone4`, `wbs-coms-zone5`, `wbs-coms-zone6`, `wbs-coms-zone7`, `wbs-coms-zone8`, … 8 more | – | – |
 | M718P | out | `wbs-paging-zone-<n>` | – | – |
 
-Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `paging/station1/talk` is `GetPagingStation1Talk` and `SetPagingStation1Talk`.
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `paging/station1/talk` is `GetPagingStation1Talk` and `SetPagingStation1Talk`; by OSC, the address `/paging/station1/talk`.
 <!-- /made:io -->
 
 ## API

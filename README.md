@@ -1,9 +1,68 @@
 # M718P Paging Router
 
+<!-- made:top -->
+| Module | What it does | Live module | Archive document | Core code |
+|---|---|---|---|---|
+| **M718P Page Station** | ONE MICROPHONE TO THE PA ZONES, BY PRIORITY | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/Paging-Router.WBSps.ca/tree/main/rust/src) |
+| **M718P Paging Zones** | THE SIXTEEN ZONES AND THE QUEUE | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/Paging-Router.WBSps.ca/tree/main/rust/src) |
+| **M718P Stored Messages** | A RECORDED MESSAGE TO THE PA ZONES | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/Paging-Router.WBSps.ca/tree/main/rust/src) |
+<!-- /made:top -->
+
 The **M718P Paging Router** of the Ward-Beck XTM: eight page stations to the sixteen PA zones of a venue, by priority.
 It has a queue, a chime before the page, and stored messages. The Ward-Beck Audio Tap runs it (`/api/paging`).
 
+## Front
+
+<!-- made:front -->
+<img src="docs/front.png" alt="The front of the M718P Page Station" height="420">
+<img src="docs/front-m718p-paging-zones.png" alt="The front of the M718P Paging Zones" height="420">
+<img src="docs/front-m718p-stored-messages.png" alt="The front of the M718P Stored Messages" height="420">
+<!-- /made:front -->
+
+## In its bucket
+
+<!-- made:bucket -->
+<img src="docs/bucket.png" alt="The whole bucket: PAGING in the XTM" width="100%">
+<!-- /made:bucket -->
+
+## Its board
+
+<!-- made:board -->
+Hold the model number M718P for 0.6 s: the board opens.
+
+<img src="docs/pcb.png" alt="The board: IN, GUIDE, CIRCUIT, SETTINGS, OUT" width="100%">
+<!-- /made:board -->
+
 ## How to use
+
+<!-- made:use -->
+Open the XTM at [#paging](https://xtm.wbsps.ca/#paging). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
+
+**M718P Page Station**
+
+1. PICK the microphone at MIC.
+2. PICK a group at ZONES.
+3. PUSH a PRIORITY key. 1 goes first.
+4. PUSH CHIME for two notes before you.
+5. HOLD TALK and speak.
+6. WATCH LIVE turn green. QUEUE means wait.
+
+**M718P Paging Zones**
+
+1. HOLD the talk key of a page station.
+2. WATCH ZONES. A lit lamp has a page.
+3. WATCH QUEUE count the pages that wait.
+4. PUSH CLEAR to end every page.
+5. WATCH every zone lamp go out.
+
+**M718P Stored Messages**
+
+1. PUSH NEXT to find the MESSAGE.
+2. PICK a group at ZONES.
+3. PUSH a PRIORITY key. 1 goes first.
+4. PUSH PLAY. The chime comes first.
+5. LISTEN: the message plays once.
+<!-- /made:use -->
 
 Open **PLAYOUT ▸ PAGING** in the XTM.
 
@@ -28,12 +87,59 @@ page.
 - **Zones**: one mono flow each, `wbs-paging-zone-1` … `-16`. Each is the talkback of the venue PA zone of the same number (PLACE.STAGE: the M495's TALK input), so the zone dips its programme under a page. A free zone passes on its intercom key (COMS ZONE n).
 - **Tallies**: IS-07 `paging/zone<n>/busy`; parameters `paging/station<n>/talk`.
 
-## Layout
+## Ins and outs
 
-- `rust/`: the crate `wbs-paging`, a Tap plugin. `router.rs` holds the rules (tested alone), `engine.rs` the 10 ms thread and the MXL flows, `message.rs` the decoder of the stored messages, `store.rs` the settings (`paging.json`), `plugin.rs` the host connection. `tests/paging.rs` drives the router with the Generators' tones.
-- `web/`: the face, ten modules one unit wide (`index.ts`, `paging.css`).
+<!-- made:io -->
+| Module |  | Flow | Channels | Rate |
+|---|---|---|---|---|
+| M718P | in | the MXL flow that you pick | – | – |
+| M718P | in | `wbs-coms-zone1`, `wbs-coms-zone2`, `wbs-coms-zone3`, `wbs-coms-zone4`, `wbs-coms-zone5`, `wbs-coms-zone6`, `wbs-coms-zone7`, `wbs-coms-zone8`, … 8 more | – | – |
+| M718P | out | `wbs-paging-zone-<n>` | – | – |
+
+Control by a protocol: each line of [Parameters](#parameters) has the same path in NMOS IS-12, NMOS IS-07 (a tally), Ember+ and SMPTE ST 2138. By RPC, `paging/station1/talk` is `GetPagingStation1Talk` and `SetPagingStation1Talk`.
+<!-- /made:io -->
 
 ## API
+
+<!-- made:api -->
+The Tap answers on `http://localhost:8467`. The answers below are from a Tap with no settings, cut where "…" stands. Send a body with `curl -s localhost:8467/<route> -d '<body>'`.
+
+**`GET /api/paging`**
+
+```json
+{
+  "zones": [
+    { "n": 1, "flow": "wbs-paging-zone-1", "busy": false, "priority": null, "page": null },
+    "… 15 more"
+  ],
+  "active": [],
+  "queue": [],
+  "stations": [
+    {
+      "n": 1,
+      "name": "STN 1",
+      "src": "",
+      "group": "ALL",
+      "zones": [1, 2, "… 14 more"],
+      "…": "4 more keys"
+    },
+    "… 7 more"
+  ],
+  "groups": [{ "name": "ALL", "zones": [1, 2, "… 14 more"] }],
+  "messages": [],
+  "events": [],
+  "timeout_s": 30
+}
+```
+
+**`POST /api/paging`**. The answer is the new state, as `GET` gives it.
+
+```jsonc
+{"station":1,"set":{"src":"wbs-flow-ref-tone","group":"ALL"}}
+{"station":1,"talk":true}
+{"station":1,"talk":false}
+```
+<!-- /made:api -->
 
 ```
 GET  /api/paging
@@ -45,7 +151,98 @@ POST /api/paging {"release": 7} | {"cancel": 7} | {"clear": true}
 POST /api/paging {"group": {"name": "BOWL", "zones": [1, 2, 3]}} | {"group_remove": "BOWL"} | {"timeout_s": 60}
 ```
 
+## Parameters
+
+<!-- made:params -->
+| Path | Label | Kind | Range | Unit | Step |  |
+|---|---|---|---|---|---|---|
+| `paging/station<n>/talk`, n = 1 … 8 | PAGE STATION 1 · TALK | bool | true, false | – | – | get, set |
+
+All of them, with their values now: `GET /api/params`.
+<!-- /made:params -->
+
+## Hooks and handles
+
+<!-- made:hooks -->
+### DSP and engine
+
+Crate [`wbs-paging`](https://github.com/WardBeckSystems/Paging-Router.WBSps.ca/tree/main/rust/src)
+
+<details>
+<summary>35 public items</summary>
+
+| Public item | What it does |
+|---|---|
+| `fn dir() -> PathBuf` (`message`) | Gives the messages folder. |
+| `fn list() -> Vec<String>` (`message`) | Gives the names of the messages (their file names), sorted. |
+| `fn load(name: &str, rate: u32) -> Result<Vec<f32>, String>` (`message`) | Decodes message `name` (a file name in the folder, no path) to mono at `rate`. |
+| `fn decode(path: &Path, rate: u32) -> Result<Vec<f32>, String>` (`message`) | Decodes a whole file into mono f32 at `rate` (the channels averaged). |
+| `fn plug()` | Registers the plugin, the signal path and the parameters. |
+| `const ZONES: usize = 16` (`router`) | The number of zones. |
+| `const RATE: u32 = 48_000` (`router`) | The sample rate. |
+| `const CHIME_HZ: [f64; 2] = [783.99, 523.25]` (`router`) | The chime: two notes (G5 then C5) of 0.45 s each, −12 dBFS, each falling away. |
+| `const CHIME_NOTE: u64 = RATE as u64 * 45 / 100` (`router`) | – |
+| `const CHIME_DB: f64 = -12.0` (`router`) | – |
+| `const LIVE_MAX: u64 = RATE as u64 * 120` (`router`) | The longest live page, in samples (120 s). |
+| `const TIMEOUT_S: f64 = 30.0` (`router`) | The default time a page waits in the queue (30 s). |
+| `enum Source` (`router`) | Where a page's sound comes from. |
+| `struct Page` (`router`) | One page: what, where, how urgent. |
+| `fn new(name: &str, src: Source, zones: u16, priority: u8, chime: bool) -> Page` (`router`, `Page`) | Makes a page. |
+| `struct Active` (`router`) | A page that plays: its place in its sound and its two chime tones. |
+| `enum Event` (`router`) | What happened, for the log and the faces. |
+| `struct Router` (`router`) | The router: the queue, the pages that play, the clock. |
+| `fn bits(zones: &[usize]) -> u16` (`router`) | Gives the zones of a list of zone numbers (1 … 16) as bits. |
+| `fn numbers(b: u16) -> Vec<usize>` (`router`) | Gives the zone numbers of bits. |
+| `fn request(&mut self, mut p: Page) -> u64` (`router`, `Router`) | Queues a page. |
+| `fn release(&mut self, id: u64)` (`router`, `Router`) | Lets go of a live page's key: it ends (or leaves the queue). |
+| `fn cancel(&mut self, id: u64)` (`router`, `Router`) | Takes a page away, queued or playing. |
+| `fn busy(&self) -> u16` (`router`, `Router`) | The zones that play a page now, as bits. |
+| `fn zone_priority(&self, k: usize) -> Option<u8>` (`router`, `Router`) | Gives the priority that zone `k` (0 …) plays now, if any. |
+| `fn schedule(&mut self)` (`router`, `Router`) | The queue's turn: old pages dropped, priority 1 cuts in, then each waiting page that finds its zones free starts. |
+| `fn block(&mut self, n: usize, mut read: impl FnMut(&str, usize) -> Vec<f64>) -> Vec<Option<Vec<f64>>>` (`router`, `Router`) | Plays `n` samples: each zone's sound (None: no page, the zone is free), after `schedule`. |
+| `const STATIONS: usize = 8` | The number of stations. |
+| `struct Station` | One page station. |
+| `struct Paging` | The paging router's state: the router, the stations, the groups. |
+| `fn zone_flow(k: usize) -> String` | Gives the flow of zone `k` (0 …): wbs-paging-zone-&lt;n>. |
+| `fn start()` | Starts the thread once. |
+| `fn status() -> Value` | GET /api/paging. |
+| `fn post(d: &Map<String, Value>) -> Result<Value, String>` | POST /api/paging (the grammar above). |
+| `fn devices() -> Vec<wbs_plugin::Device>` | The devices: the router (its zone flows) and each station. |
+
+</details>
+
+### Face
+
+| Export | File | What it is |
+|---|---|---|
+| `class PagingView` | [web/index.ts](web/index.ts) | The view of the PAGING bucket. |
+
+`data-*` handles (the code looks for them): `data-pg-chime`, `data-pg-clear`, `data-pg-mp`, `data-pg-msg`, `data-pg-name`, `data-pg-p`, `data-pg-play`, `data-pg-src`, `data-pg-talk`, `data-pg-zones`.
+
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-pg-pri`, `data-pg-station`.
+<!-- /made:hooks -->
+
 ## Build with it
+
+<!-- made:build -->
+The crate `wbs-paging` is a member of the workspace of the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap), where this repo is `modules/Paging-Router.WBSps.ca`. It builds there, not alone. Another crate of the workspace uses it with:
+
+```toml
+[dependencies]
+wbs-paging = { path = "../../Paging-Router.WBSps.ca/rust" }
+```
+
+Build and test:
+
+```sh
+git clone --recurse-submodules https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
+cargo test -p wbs-paging
+
+# the face, in the XTM
+git clone --recurse-submodules https://github.com/WardBeckSystems/XTM.WBSps.ca && cd XTM.WBSps.ca
+npm install && npx vite
+```
+<!-- /made:build -->
 
 The rules (`router.rs`) run alone, with no Tap and no sound card:
 
@@ -70,12 +267,37 @@ cargo test -p wbs-paging
 
 ## Reuse it
 
+<!-- made:reuse -->
+- **As a Tap plugin**: `wbs-paging` plugs into the Audio Tap. Put it in the dependencies of `host/`; the host finds its `plug()`. Leave it out, and the Tap runs without it.
+- **As a face**: the XTM mounts this repo as `Paging-Router.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
+
+  ```ts
+  ['pagingStage', () => import('../Paging-Router.WBSps.ca/web').then((m) => m.PagingView)],
+  ```
+- **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
+<!-- /made:reuse -->
+
 - **From any program**: send `POST /api/paging` to the Tap (see API). A script can play a message or page from a flow.
 - **As a crate**: `router.rs` needs only a source of samples. It gives the sound of each zone, block by block.
 - **As a sound source**: each zone is a mono MXL flow, `wbs-paging-zone-1` … `-16`.
 - **In a Tap of your own**: add the crate to `[dependencies]` of `host/Cargo.toml`. The build finds its `plug()`, which
   registers the route, the devices and the parameters.
 - **As a face**: `new PagingView(element).build()` in `web/index.ts` draws the bucket. It needs the XTM around it.
+
+## Test
+
+<!-- made:test -->
+The tests and the procedure by hand: [TEST.md](TEST.md). From the XTM's folder:
+
+```sh
+node tools/module-test.mjs Paging-Router.WBSps.ca
+```
+<!-- /made:test -->
+
+## Layout
+
+- `rust/`: the crate `wbs-paging`, a Tap plugin. `router.rs` holds the rules (tested alone), `engine.rs` the 10 ms thread and the MXL flows, `message.rs` the decoder of the stored messages, `store.rs` the settings (`paging.json`), `plugin.rs` the host connection. `tests/paging.rs` drives the router with the Generators' tones.
+- `web/`: the face, ten modules one unit wide (`index.ts`, `paging.css`).
 
 ## Licence
 

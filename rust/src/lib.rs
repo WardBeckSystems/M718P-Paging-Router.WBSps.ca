@@ -297,9 +297,10 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
         kind: "page-station".into(),
         on: st.page.is_some(),
         reads: if st.src.is_empty() { vec![] } else { vec![st.src.clone()] },
+        // only while it pages: the zones are the router's, a station borrows them (its board's OUT meter)
+        writes: if st.page.is_some() { numbers(st.zones).into_iter().map(|z| zone_flow(z - 1)).collect() } else { vec![] },
         endpoints: vec![format!("/api/paging#station{}", i + 1)],
         extra: json!({"priority": st.priority, "zones": numbers(st.zones)}),
-        ..Default::default()
     }));
     v
 }
@@ -319,6 +320,8 @@ mod tests {
         assert_eq!(st["stations"][7]["priority"], 1);
         post(&o(json!({"station": 2, "talk": true}))).unwrap();
         assert_eq!(status()["queue"][0]["priority"], 2);
+        assert_eq!(devices()[2].writes, ["wbs-paging-zone-1", "wbs-paging-zone-2", "wbs-paging-zone-3"]);
+        assert!(devices()[1].writes.is_empty(), "no page: no zone");
         post(&o(json!({"station": 2, "talk": false}))).unwrap();
         assert!(status()["queue"].as_array().unwrap().is_empty());
         assert!(post(&o(json!({"page": {"src": "x", "zones": [1]}}))).is_err(), "a live page needs seconds");

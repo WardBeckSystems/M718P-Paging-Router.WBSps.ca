@@ -11,13 +11,22 @@
 .pg-pris { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; width: 100%; padding: 0 6px; box-sizing: border-box; }
 /* a wink key is taller than its box: its name clears it */
 .pg-pri { display: flex; flex-direction: column; align-items: center; gap: 9px; }
-.pg-pri > b, .pg-lamps > b, .pg-zone > b { font: 700 0.5rem/1 var(--wbs-font, 'Helvetica Neue', Arial, sans-serif); color: var(--wbs-ink, #e6eaee); }
+.pg-pri > b, .pg-lamps > b, .pg-zone > b { font: 700 0.62rem/1 var(--wbs-font, 'Helvetica Neue', Arial, sans-serif); color: var(--wbs-ink, #e6eaee); }
 .pg-pris, .pg-lamps { flex: none; }
-.pg-lamps { display: grid; grid-template-columns: 10px auto 10px auto; gap: 3px 4px; align-items: center; }
-.pg-lamps .ir-led, .pg-zone .ir-led { width: 11px; height: 11px; }
+.pg-lamps { display: grid; grid-template-columns: 20px auto 20px auto; gap: 3px 6px; align-items: center; }
+.pg-lamps .ir-led { width: 20px; height: 20px; }
 .pg-row { display: flex; align-items: center; gap: 4px; }
 /* TALK (PLAY) at the foot, big for a thumb, its name clear of the foot screw */
-.pg-talk { margin: auto 0 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.pg-talk .mf-wink { width: 44px; height: 40px; }
-.pg-zones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; width: 100%; padding: 0 6px; box-sizing: border-box; }
-.pg-zone { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pg-talk { flex: 1 1 auto; min-height: 0; margin: 10px 0 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+/* a face fills its module: the keys for a thumb, TALK and PLAY take the height that is left */
+.pg-talk .mf-wink { width: 132px; height: auto; flex: 1 1 auto; min-height: 40px; }
+.pg-talk .mf-lbl { font-size: 0.8rem; }
+.pg-pri .mf-wink { width: 32px; height: 42px; }
+.pg-row .mf-wink { width: 36px; height: 42px; }
+.pg-clear { margin: 8px 0 20px; flex: none; flex-direction: column; gap: 10px; }
+.pg-clear .mf-wink { width: 132px; height: 70px; }
+.pg-clear .mf-silk { font-size: 0.8rem; }
+.pg-zones { flex: 1 1 auto; min-height: 0; align-content: space-evenly; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; width: 100%; padding: 0 6px; box-sizing: border-box; }
+.pg-zone { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.pg-zone .ir-led { width: 26px; height: 26px; }
+.pg-zone > b { font-size: 0.8rem; }

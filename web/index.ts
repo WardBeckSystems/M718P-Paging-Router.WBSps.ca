@@ -163,7 +163,7 @@ export class PagingView {
     <span class="pg-scr" title="${esc(q.map((p) => `${p.name} P${p.priority} ${p.waited_s} s`).join(' · ') || 'nothing waits')}">${dotName(line, 8, '', 'red')}</span>
     <span class="mf-lbl">ZONES</span>
     <div class="pg-zones">${lamps}</div>
-    <div class="pg-row">${this.key('data-pg-clear', false, 'CLEAR: ends every page, playing or waiting', true)}<span class="mf-silk">CLEAR</span></div>
+    <div class="pg-row pg-clear">${this.key('data-pg-clear', false, 'CLEAR: ends every page, playing or waiting', true)}<span class="mf-silk">CLEAR</span></div>
     <div class="wbs-mod-does">PAGING ZONES</div>
   </section>`;
   }

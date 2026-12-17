@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The face of the M718P Paging Router (PLACEMENT ▸ PAGING): one rack of ten modules, one unit wide each.
+ * The face of the M718P Paging Router (PLAYOUT ▸ PAGING): one rack of ten modules, one unit wide each.
  *
  * Why: stadium and arena announcements, a safety call over everything, a pre-announce chime, recorded messages to
  * chosen zones, a queue when two pages come at once (DSP Modules Audit 2026-12-13, 2026|59, item 1.7;
@@ -53,7 +53,7 @@ const fresh = (): Paging => ({
   stations: Array.from({ length: 8 }, (_, k) => ({ n: k + 1, name: k === 7 ? 'SAFETY' : `STN ${k + 1}`, src: '', group: 'ALL', zones: [], priority: k === 7 ? 1 : 3, chime: true, talk: false, page: null })),
 });
 
-/** The view of the PAGING rack. Why: the XTM (src/app.ts) mounts it on PLACEMENT ▸ PAGING. */
+/** The view of the PAGING rack. Why: the XTM (src/app.ts) mounts it on PLAYOUT ▸ PAGING. */
 export class PagingView {
   private s: Paging = fresh();
   private online = false;

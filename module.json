@@ -1,0 +1,62 @@
+{
+  "modules": [
+    {
+      "model": "M718P",
+      "name": "Page Station",
+      "foot": "PAGE STATION",
+      "does": "ONE MICROPHONE TO THE PA ZONES, BY PRIORITY",
+      "view": "paging",
+      "archive": null,
+      "from": "M718",
+      "core": { "repo": "WardBeckSystems/Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
+      "engine": { "plugin": "paging", "device": "paging-station-*" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PICK the microphone at MIC.",
+        "PICK a group at ZONES.",
+        "PUSH a PRIORITY key. 1 goes first.",
+        "PUSH CHIME for two notes before you.",
+        "HOLD TALK and speak.",
+        "WATCH LIVE turn green. QUEUE means wait."
+      ]
+    },
+    {
+      "model": "M718P",
+      "name": "Paging Zones",
+      "foot": "PAGING ZONES",
+      "does": "THE SIXTEEN ZONES AND THE QUEUE",
+      "view": "paging",
+      "archive": null,
+      "from": "M718",
+      "core": { "repo": "WardBeckSystems/Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
+      "engine": { "plugin": "paging", "device": "paging" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "HOLD the talk key of a page station.",
+        "WATCH ZONES. A lit lamp has a page.",
+        "WATCH QUEUE count the pages that wait.",
+        "PUSH CLEAR to end every page.",
+        "WATCH every zone lamp go out."
+      ]
+    },
+    {
+      "model": "M718P",
+      "name": "Stored Messages",
+      "foot": "STORED MESSAGES",
+      "does": "A RECORDED MESSAGE TO THE PA ZONES",
+      "view": "paging",
+      "archive": null,
+      "from": "M718",
+      "core": { "repo": "WardBeckSystems/Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
+      "engine": { "plugin": "paging", "device": "paging" },
+      "io": { "in": "data", "out": "audio" },
+      "guide": [
+        "PUSH NEXT to find the MESSAGE.",
+        "PICK a group at ZONES.",
+        "PUSH a PRIORITY key. 1 goes first.",
+        "PUSH PLAY. The chime comes first.",
+        "LISTEN: the message plays once."
+      ]
+    }
+  ]
+}

@@ -44,21 +44,25 @@ pub enum Source {
 /// One page: what, where, how urgent.
 #[derive(Clone)]
 pub struct Page {
+    /// the number that `request` gives
     pub id: u64,
     /// what the faces show: the station or the message
     pub name: String,
+    /// what it plays
     pub src: Source,
     /// zones as bits: zone 1 = bit 0
     pub zones: u16,
     /// 1 (life safety) … 4
     pub priority: u8,
+    /// two notes first
     pub chime: bool,
     /// a live page: its key is still held (released: it ends)
     pub held: bool,
     /// a live page's length in samples (None: while held, at most LIVE_MAX)
     pub length: Option<u64>,
-    /// when it was asked for, and how long it may wait (samples)
+    /// when it was asked for (samples of the router's clock)
     pub queued: u64,
+    /// the longest wait in the queue (samples); then the page is dropped
     pub timeout: u64,
 }
 
@@ -71,6 +75,7 @@ impl Page {
 
 /// A page that plays: its place in its sound and its two chime tones.
 pub struct Active {
+    /// the page itself
     pub page: Page,
     /// samples played (chime included)
     pub pos: u64,
@@ -90,18 +95,38 @@ impl Active {
 /// What happened, for the log and the faces.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
+    /// the page is heard now
     Started(u64),
+    /// the page is over, or was cancelled
     Ended(u64),
     /// cut by a priority-1 page (the cut page, the page that cut it)
     Cut(u64, u64),
+    /// it waited longer than its timeout and was dropped
     TimedOut(u64),
 }
 
 /// The router: the queue, the pages that play, the clock.
+///
+/// ```
+/// use wbs_paging::router::{bits, Page, Router, Source};
+///
+/// let mut router = Router::default();
+/// let id = router.request(Page::new("DESK", Source::Live("mic".into()), bits(&[1, 2]), 2, false));
+/// // One block of 10 ms. The closure gives the next samples of a flow.
+/// let zones = router.block(480, |_flow, n| vec![0.5; n]);
+/// assert!(zones[0].is_some() && zones[1].is_some());
+/// assert!(zones[2].is_none(), "zone 3 has no page");
+/// router.release(id);
+/// router.block(480, |_flow, n| vec![0.5; n]);
+/// assert_eq!(router.busy(), 0);
+/// ```
 #[derive(Default)]
 pub struct Router {
+    /// the pages that wait
     pub queue: Vec<Page>,
+    /// the pages that play
     pub active: Vec<Active>,
+    /// the last 64 events, each with its time (samples)
     pub events: VecDeque<(u64, Event)>,
     /// samples since the router started
     pub now: u64,

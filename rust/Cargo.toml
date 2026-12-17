@@ -1,5 +1,5 @@
 # Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-# The M718P Paging Router (the XTM's PLACEMENT ▸ PAGING): page stations to the sixteen PA zones by priority, a queue,
+# The M718P Paging Router (the XTM's PLAYOUT ▸ PAGING): page stations to the sixteen PA zones by priority, a queue,
 # a pre-announce chime, stored messages; one mono MXL flow per zone, the venue zones' talkback. A Tap plugin: built in
 # the Ward-Beck Audio Tap's workspace (modules/Paging-Router.WBSps.ca/rust).
 [package]

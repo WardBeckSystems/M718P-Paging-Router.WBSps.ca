@@ -1,7 +1,7 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
 //! The M718P Paging Router (the M718 Talkback Address Module family; DSP Modules Audit 2026-12-13, 2026|59, item 1.7,
 //! XTM.WBSps.ca#122; user, 2026-12-13: "use WBS catalogue model numbers", "each deserves its own repo"). The XTM shows
-//! it as PLACEMENT ▸ PAGING, beside the venue PA zones.
+//! it as PLAYOUT ▸ PAGING, beside the venue PA zones.
 //!
 //! Stadium and arena announcements, a safety call over everything, a pre-announce chime, a recorded message to chosen
 //! zones, a queue when two pages arrive at once:

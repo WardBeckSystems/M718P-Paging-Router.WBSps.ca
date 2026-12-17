@@ -2,18 +2,22 @@
 /* The PAGING rack (Paging-Router.WBSps.ca/web/index.ts): eight M718P page stations, the ZONES module and the MSG module,
    one unit wide each. The wink keys, lamps and silk are the kit's (faders.css mf-…, insert-rack.css ir-led). */
 .pg-mod { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-bottom: 4px; }
+/* WBS at the left edge, the model number at the right, as on every module */
+.pg-mod > .wbs-mod-top { align-self: stretch; }
 /* the label under a row of tall wink keys clears them */
 .pg-row + .mf-lbl { margin-top: 6px; }
 /* the yellow name and the red screens reach from edge to edge (dot-name.css :where(.wbs-mod) .dm-name) */
 .pg-name, .pg-scr { cursor: pointer; width: 100%; align-self: stretch; display: block; }
 .pg-pris { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; width: 100%; padding: 0 6px; box-sizing: border-box; }
-.pg-pri { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* a wink key is taller than its box: its name clears it */
+.pg-pri { display: flex; flex-direction: column; align-items: center; gap: 9px; }
 .pg-pri > b, .pg-lamps > b, .pg-zone > b { font: 700 0.5rem/1 var(--wbs-font, 'Helvetica Neue', Arial, sans-serif); color: var(--wbs-ink, #e6eaee); }
+.pg-pris, .pg-lamps { flex: none; }
 .pg-lamps { display: grid; grid-template-columns: 10px auto 10px auto; gap: 3px 4px; align-items: center; }
 .pg-lamps .ir-led, .pg-zone .ir-led { width: 11px; height: 11px; }
 .pg-row { display: flex; align-items: center; gap: 4px; }
 /* TALK (PLAY) at the foot, big for a thumb, its name clear of the foot screw */
-.pg-talk { margin: auto 0 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pg-talk { margin: auto 0 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .pg-talk .mf-wink { width: 44px; height: 40px; }
 .pg-zones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; width: 100%; padding: 0 6px; box-sizing: border-box; }
 .pg-zone { display: flex; flex-direction: column; align-items: center; gap: 2px; }

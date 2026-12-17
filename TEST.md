@@ -27,7 +27,7 @@ modules, eight TALK keys, sixteen zone lamps) and `/api/paging` when the Tap ans
 
 ## By hand
 
-Start the Audio Tap (`http://localhost:8467`) and open the XTM, PLACEMENT → PAGING, and a place with PA zones
+Start the Audio Tap (`http://localhost:8467`) and open the XTM, PLAYOUT → PAGING, and a place with PA zones
 (MONITORING → LOUDSPEAKERS).
 
 1. On station 1 click MIC: pick a microphone (an announcer turret's mic). Click ZONES: pick ALL.

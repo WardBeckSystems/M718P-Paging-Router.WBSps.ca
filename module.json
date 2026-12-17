@@ -8,7 +8,7 @@
       "view": "paging",
       "archive": null,
       "from": "M718",
-      "core": { "repo": "WardBeckSystems/Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
+      "core": { "repo": "WardBeckSystems/M718P-Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
       "engine": { "plugin": "paging", "device": "paging-station-*" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [
@@ -28,7 +28,7 @@
       "view": "paging",
       "archive": null,
       "from": "M718",
-      "core": { "repo": "WardBeckSystems/Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
+      "core": { "repo": "WardBeckSystems/M718P-Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
       "engine": { "plugin": "paging", "device": "paging" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [
@@ -47,7 +47,7 @@
       "view": "paging",
       "archive": null,
       "from": "M718",
-      "core": { "repo": "WardBeckSystems/Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
+      "core": { "repo": "WardBeckSystems/M718P-Paging-Router.WBSps.ca", "path": "rust/src", "crate": "wbs-paging" },
       "engine": { "plugin": "paging", "device": "paging" },
       "io": { "in": "data", "out": "audio" },
       "guide": [

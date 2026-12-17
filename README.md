@@ -3,9 +3,9 @@
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **M718P Page Station** | ONE MICROPHONE TO THE PA ZONES, BY PRIORITY | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/Paging-Router.WBSps.ca/tree/main/rust/src) |
-| **M718P Paging Zones** | THE SIXTEEN ZONES AND THE QUEUE | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/Paging-Router.WBSps.ca/tree/main/rust/src) |
-| **M718P Stored Messages** | A RECORDED MESSAGE TO THE PA ZONES | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/Paging-Router.WBSps.ca/tree/main/rust/src) |
+| **M718P Page Station** | ONE MICROPHONE TO THE PA ZONES, BY PRIORITY | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/M718P-Paging-Router.WBSps.ca/tree/main/rust/src) |
+| **M718P Paging Zones** | THE SIXTEEN ZONES AND THE QUEUE | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/M718P-Paging-Router.WBSps.ca/tree/main/rust/src) |
+| **M718P Stored Messages** | A RECORDED MESSAGE TO THE PA ZONES | [#paging](https://xtm.wbsps.ca/#paging) | new; from [M718](https://github.com/WardBeckSystems/MODULES.COMMUNICATION.M718-Talkback-Address-Module) | [wbs-paging](https://github.com/WardBeckSystems/M718P-Paging-Router.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 The **M718P Paging Router** of the Ward-Beck XTM: eight page stations to the sixteen PA zones of a venue, by priority.
@@ -166,7 +166,7 @@ All of them, with their values now: `GET /api/params`.
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-paging`](https://github.com/WardBeckSystems/Paging-Router.WBSps.ca/tree/main/rust/src)
+Crate [`wbs-paging`](https://github.com/WardBeckSystems/M718P-Paging-Router.WBSps.ca/tree/main/rust/src)
 
 <details>
 <summary>35 public items</summary>

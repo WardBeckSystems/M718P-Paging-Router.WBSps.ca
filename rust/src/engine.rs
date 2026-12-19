@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wbs_mxl::{engine, MxlFlow};
+use wbs_rackio::pace::{loud_slice, Pace, MIXER_REST};
 use wbs_rackio::{Reader, MAX_BLOCK, RING_S};
 
 /// The time of one pass. Why: a priority-1 page cuts in within one pass (the done-when: 50 ms).
@@ -81,8 +82,12 @@ pub fn run() {
     let mut live: HashMap<String, In> = HashMap::new();
     let mut last = Instant::now();
     let mut busy_was = u16::MAX;
+    // The pace: PASS while a page plays or waits or an intercom key carries sound, 20 ms once all was silent for 4 s
+    // (Ward-Beck-Audio-Tap#38). Why: still within the 50 ms in which a page must cut in.
+    let mut pace = Pace::new(Instant::now(), PASS, MIXER_REST);
+    let mut wait = PASS;
     loop {
-        std::thread::sleep(PASS);
+        std::thread::sleep(wait);
         let n = ((last.elapsed().as_secs_f64() * RATE as f64) as usize).min(MAX_BLOCK);
         if n == 0 {
             continue;
@@ -106,6 +111,7 @@ pub fn run() {
             let before = s.router.events.len();
             let out = s.router.block(n, |flow, m| live.get_mut(flow).map(|i| i.take(m)).unwrap_or_else(|| vec![0.0; m]));
             let events: Vec<_> = s.router.events.iter().skip(before.min(s.router.events.len())).cloned().collect();
+            wait = pace.after(!s.router.active.is_empty() || key_blocks.iter().any(|b| loud_slice(b)), Instant::now());
             (out, s.router.busy(), events)
         };
         for (k, (f, o)) in outs.iter().zip(out).enumerate() {

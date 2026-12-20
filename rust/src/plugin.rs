@@ -29,10 +29,14 @@ impl Plugin for PagingPlugin {
     }
 }
 
+/// The application, as it declares itself (wbs_plugin::shape). Why: the paging zones are its flows.
+static APP: wbs_plugin::shape::App = wbs_plugin::shape::App { name: "PAGING", model: "M718P", domain: wbs_plugin::shape::Domain::Intercom, flows: &["wbs-paging-zone-"] };
+
 /// Registers the plugin, the signal path and the parameters. Why: without it /api/paging and the zone flows do not exist.
 pub fn plug() {
     wbs_plugin::register(&PagingPlugin);
     wbs_plugin::path::provide(hop);
+    wbs_plugin::shape::declare(&APP);
     wbs_plugin::params::declare(params());
 }
 
@@ -112,5 +116,12 @@ mod tests {
         assert_eq!(super::hop_of(&r, 0), super::hop_of(&Router::default(), 0), "zone 1 has no page");
         r.cancel(id);
         assert_eq!(super::hop_of(&r, 15), before, "the page taken: the path as before");
+    }
+
+    #[test]
+    fn the_app_declares_itself() {
+        wbs_plugin::shape::declare(&super::APP);
+        let a = wbs_plugin::shape::app_of("wbs-paging-zone-16").unwrap();
+        assert_eq!((a.name, a.domain.name()), ("PAGING", "INTERCOM"), "wbs-paging-zone-16");
     }
 }

@@ -39,13 +39,28 @@ pub fn plug() {
 /// Gives the signal-path step of a zone flow (None for other flows). Why: the signal map shows what feeds a PA zone.
 fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
     let k = (0..crate::router::ZONES).find(|k| crate::zone_flow(*k) == flow)?;
-    Some(wbs_plugin::path::Hop::new().step(format!(
-        "M718P PAGING ZONE {}: the pages to zone {} by priority, a chime first; no page: COMS ZONE{} (wbs-coms-zone{})",
+    Some(hop_of(&crate::lock().router, k))
+}
+
+/// Gives the hop of zone `k` (0 …) from `router`: the live page that plays on the zone now is its input, and its step
+/// names it. Why: the SDP path (a=x-wbs-path) must change when a page starts on the zone and when it ends.
+fn hop_of(router: &crate::router::Router, k: usize) -> wbs_plugin::path::Hop {
+    let mut h = wbs_plugin::path::Hop::new();
+    let mut now = Vec::new();
+    for a in router.active.iter().filter(|a| a.page.zones & (1 << k) != 0) {
+        if let crate::router::Source::Live(f) = &a.page.src {
+            h = h.flow(f.clone());
+        }
+        now.push(format!("{} (priority {})", a.page.name, a.page.priority));
+    }
+    let now = if now.is_empty() { "no page now".to_string() } else { format!("now {}", now.join(", ")) };
+    h.step(format!(
+        "M718P PAGING ZONE {}: the pages to zone {} by priority, a chime first; no page: COMS ZONE{} (wbs-coms-zone{}); {now}",
         k + 1,
         k + 1,
         k + 1,
         k + 1
-    )))
+    ))
 }
 
 /// Gives TALK of each station (paging/station<n>/talk). Why: IS-07, IS-12, LOGIC and a STREAM DECK key page by them.
@@ -76,5 +91,26 @@ mod tests {
             let (_, ptr) = p.get.as_ref().unwrap();
             assert!(st.pointer(ptr).is_some(), "{} reads nothing at {ptr}", p.path);
         }
+    }
+
+    /// A page on zone 16 is the zone's input while it plays; when it ends the path is as before. Why: the SDP
+    /// contract (host/tests/sdp_paths.rs): the path follows what is added to the zone and what is taken from it.
+    #[test]
+    fn the_path_follows_what_is_added_and_taken() {
+        use crate::router::{bits, Page, Router, Source};
+        use wbs_plugin::path::Input;
+        assert!(super::hop(&crate::zone_flow(15)).is_some(), "a zone flow has a hop");
+        assert!(super::hop("wbs-not-a-zone").is_none());
+        let mut r = Router::default();
+        let before = super::hop_of(&r, 15);
+        let id = r.request(Page::new("DESK", Source::Live("wbs-path-test-page".into()), bits(&[16]), 3, false));
+        r.schedule();
+        let during = super::hop_of(&r, 15);
+        assert_ne!(during, before, "a page added to the zone changes its path");
+        assert!(during.inputs.contains(&Input::Flow("wbs-path-test-page".into())));
+        assert!(during.steps[0].contains("DESK"));
+        assert_eq!(super::hop_of(&r, 0), super::hop_of(&Router::default(), 0), "zone 1 has no page");
+        r.cancel(id);
+        assert_eq!(super::hop_of(&r, 15), before, "the page taken: the path as before");
     }
 }

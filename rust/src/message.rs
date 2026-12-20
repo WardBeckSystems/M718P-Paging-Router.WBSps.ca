@@ -1,5 +1,5 @@
 // Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
-//! The stored messages: the audio files of the messages folder, decoded whole into mono 48 kHz.
+//! The stored messages: the audio files of the messages folder, decoded whole into mono 48 kilohertz.
 //!
 //! Why a separate file: the codecs are one job. The decode is the Cart Library's (Cart-Library.WBSps.ca rust/src/
 //! decode.rs), here again because a Tap plugin may not depend on another (host/tests/modular.rs); a page plays from
@@ -18,12 +18,12 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 
 /// The file extensions of a message. Why: the list skips other files.
-const EXTS: [&str; 10] = ["wav", "wave", "aif", "aiff", "flac", "mp3", "m4a", "aac", "ogg", "oga"];
+const EXTENSIONS: [&str; 10] = ["wav", "wave", "aif", "aiff", "flac", "mp3", "m4a", "aac", "ogg", "oga"];
 
 /// Gives the messages folder. Why: the list and the decode read the same folder.
-pub fn dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("WBS_PAGING_DIR") {
-        return PathBuf::from(d);
+pub fn messages_folder() -> PathBuf {
+    if let Some(folder) = std::env::var_os("WBS_PAGING_DIR") {
+        return PathBuf::from(folder);
     }
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     home.join("Music").join("Paging")
@@ -31,15 +31,15 @@ pub fn dir() -> PathBuf {
 
 /// Gives the names of the messages (their file names), sorted. Why: GET lists them for the faces' pickers.
 pub fn list() -> Vec<String> {
-    let mut v: Vec<String> = std::fs::read_dir(dir())
+    let mut names: Vec<String> = std::fs::read_dir(messages_folder())
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.path().extension().and_then(|x| x.to_str()).is_some_and(|x| EXTS.contains(&x.to_ascii_lowercase().as_str())))
-        .filter_map(|e| e.file_name().to_str().map(String::from))
+        .filter(|entry| entry.path().extension().and_then(|extension| extension.to_str()).is_some_and(|extension| EXTENSIONS.contains(&extension.to_ascii_lowercase().as_str())))
+        .filter_map(|entry| entry.file_name().to_str().map(String::from))
         .collect();
-    v.sort();
-    v
+    names.sort();
+    names
 }
 
 /// Decodes message `name` (a file name in the folder, no path) to mono at `rate`. Why: a page plays it from memory.
@@ -47,69 +47,69 @@ pub fn load(name: &str, rate: u32) -> Result<Vec<f32>, String> {
     if name.contains('/') || name.contains('\\') || name.starts_with('.') {
         return Err(format!("message '{name}': a file name in the messages folder"));
     }
-    decode(&dir().join(name), rate)
+    decode(&messages_folder().join(name), rate)
 }
 
 /// Decodes a whole file into mono f32 at `rate` (the channels averaged). Why: `load`.
 pub fn decode(path: &Path, rate: u32) -> Result<Vec<f32>, String> {
-    let f = File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mss = MediaSourceStream::new(Box::new(f), Default::default());
+    let file = File::open(path).map_err(|open_error| format!("{}: {open_error}", path.display()))?;
+    let stream = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
-    if let Some(x) = path.extension().and_then(|x| x.to_str()) {
-        hint.with_extension(x);
+    if let Some(extension) = path.extension().and_then(|extension| extension.to_str()) {
+        hint.with_extension(extension);
     }
-    let mut fmt = symphonia::default::get_probe()
-        .format(&hint, mss, &FormatOptions { enable_gapless: true, ..Default::default() }, &MetadataOptions::default())
-        .map_err(|e| format!("{}: {e}", path.display()))?
+    let mut format = symphonia::default::get_probe()
+        .format(&hint, stream, &FormatOptions { enable_gapless: true, ..Default::default() }, &MetadataOptions::default())
+        .map_err(|probe_error| format!("{}: {probe_error}", path.display()))?
         .format;
-    let track = fmt.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL).ok_or("no audio track")?;
+    let track = format.tracks().iter().find(|track| track.codec_params.codec != CODEC_TYPE_NULL).ok_or("no audio track")?;
     let id = track.id;
-    let mut dec = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut src_rate = track.codec_params.sample_rate.unwrap_or(rate);
-    let mut out: Vec<f32> = Vec::new();
-    let mut buf: Option<SampleBuffer<f32>> = None;
+    let mut decoder = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).map_err(|codec_error| format!("{}: {codec_error}", path.display()))?;
+    let mut source_rate = track.codec_params.sample_rate.unwrap_or(rate);
+    let mut mono: Vec<f32> = Vec::new();
+    let mut buffer: Option<SampleBuffer<f32>> = None;
     loop {
-        let pkt = match fmt.next_packet() {
-            Ok(p) => p,
-            Err(Error::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
+        let packet = match format.next_packet() {
+            Ok(packet) => packet,
+            Err(Error::IoError(read_error)) if read_error.kind() == std::io::ErrorKind::UnexpectedEof => break,
             Err(Error::ResetRequired) => break,
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+            Err(other) => return Err(format!("{}: {other}", path.display())),
         };
-        if pkt.track_id() != id {
+        if packet.track_id() != id {
             continue;
         }
-        let audio = match dec.decode(&pkt) {
-            Ok(a) => a,
+        let audio = match decoder.decode(&packet) {
+            Ok(audio) => audio,
             Err(Error::DecodeError(_)) => continue,
-            Err(e) => return Err(format!("{}: {e}", path.display())),
+            Err(other) => return Err(format!("{}: {other}", path.display())),
         };
-        let spec = *audio.spec();
-        src_rate = spec.rate;
-        let ch = spec.channels.count().max(1);
-        let b = buf.get_or_insert_with(|| SampleBuffer::new(audio.capacity() as u64, spec));
-        if b.capacity() < audio.capacity() * ch {
-            *b = SampleBuffer::new(audio.capacity() as u64, spec);
+        let specification = *audio.spec();
+        source_rate = specification.rate;
+        let channels = specification.channels.count().max(1);
+        let samples = buffer.get_or_insert_with(|| SampleBuffer::new(audio.capacity() as u64, specification));
+        if samples.capacity() < audio.capacity() * channels {
+            *samples = SampleBuffer::new(audio.capacity() as u64, specification);
         }
-        b.copy_interleaved_ref(audio);
-        out.extend(b.samples().chunks(ch).map(|fr| fr.iter().sum::<f32>() / ch as f32));
+        samples.copy_interleaved_ref(audio);
+        mono.extend(samples.samples().chunks(channels).map(|frame| frame.iter().sum::<f32>() / channels as f32));
     }
-    Ok(if src_rate == rate { out } else { resample(&out, src_rate, rate) })
+    Ok(if source_rate == rate { mono } else { resample(&mono, source_rate, rate) })
 }
 
-/// Changes the rate of mono from `from` to `to`, linear. Why: messages recorded at 44.1 kHz play at 48 kHz.
-fn resample(x: &[f32], from: u32, to: u32) -> Vec<f32> {
-    if x.is_empty() {
+/// Changes the rate of mono from `from` to `to`, linear. Why: messages recorded at 44.1 kilohertz play at 48 kilohertz.
+fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
+    if samples.is_empty() {
         return Vec::new();
     }
-    let m = (x.len() as u64 * to as u64 / from.max(1) as u64) as usize;
+    let output_length = (samples.len() as u64 * to as u64 / from.max(1) as u64) as usize;
     let step = from as f64 / to as f64;
-    (0..m)
-        .map(|k| {
-            let t = k as f64 * step;
-            let i = (t as usize).min(x.len() - 1);
-            let j = (i + 1).min(x.len() - 1);
-            let f = (t - i as f64) as f32;
-            x[i] * (1.0 - f) + x[j] * f
+    (0..output_length)
+        .map(|index| {
+            let position = index as f64 * step;
+            let before = (position as usize).min(samples.len() - 1);
+            let after = (before + 1).min(samples.len() - 1);
+            let fraction = (position - before as f64) as f32;
+            samples[before] * (1.0 - fraction) + samples[after] * fraction
         })
         .collect()
 }

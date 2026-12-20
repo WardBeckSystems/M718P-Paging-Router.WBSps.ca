@@ -3,7 +3,7 @@
 //! are not saved.
 //!
 //! Why a separate file: the settings file is one job. lib.rs calls `load` once and `save` after a change. A test run
-//! neither reads nor writes the file (cfg(test)), so the tests never touch a running Tap's settings.
+//! neither reads nor writes the file (a test build), so the tests never touch a running Tap's settings.
 
 use crate::{Paging, STATIONS};
 use serde_json::{json, Value};
@@ -15,30 +15,30 @@ fn path() -> std::path::PathBuf {
 
 /// Reads the settings; a missing or bad file gives the defaults. Why: the stations and groups stay after a restart.
 pub(crate) fn load() -> Paging {
-    let mut p = Paging::new();
+    let mut paging = Paging::new();
     if cfg!(test) {
-        return p;
+        return paging;
     }
-    let Some(v) = std::fs::read_to_string(path()).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()) else { return p };
-    for (i, s) in v["stations"].as_array().into_iter().flatten().enumerate().take(STATIONS) {
-        let st = &mut p.stations[i];
-        st.name = s["name"].as_str().unwrap_or(&st.name).to_string();
-        st.src = s["src"].as_str().unwrap_or("").to_string();
-        st.group = s["group"].as_str().unwrap_or("").to_string();
-        st.zones = s["zones"].as_u64().map(|z| z as u16).filter(|z| *z != 0).unwrap_or(st.zones);
-        st.priority = s["priority"].as_u64().unwrap_or(st.priority as u64).clamp(1, 4) as u8;
-        st.chime = s["chime"].as_bool().unwrap_or(true);
+    let Some(saved) = std::fs::read_to_string(path()).ok().and_then(|text| serde_json::from_str::<Value>(&text).ok()) else { return paging };
+    for (index, stored) in saved["stations"].as_array().into_iter().flatten().enumerate().take(STATIONS) {
+        let station = &mut paging.stations[index];
+        station.name = stored["name"].as_str().unwrap_or(&station.name).to_string();
+        station.source = stored["src"].as_str().unwrap_or("").to_string();
+        station.group = stored["group"].as_str().unwrap_or("").to_string();
+        station.zones = stored["zones"].as_u64().map(|zones| zones as u16).filter(|zones| *zones != 0).unwrap_or(station.zones);
+        station.priority = stored["priority"].as_u64().unwrap_or(station.priority as u64).clamp(1, 4) as u8;
+        station.chime = stored["chime"].as_bool().unwrap_or(true);
     }
-    for g in v["groups"].as_array().into_iter().flatten() {
-        if let (Some(n), Some(z)) = (g["name"].as_str(), g["zones"].as_u64().map(|z| z as u16).filter(|z| *z != 0)) {
-            match p.groups.iter_mut().find(|x| x.0 == n) {
-                Some(x) => x.1 = z,
-                None => p.groups.push((n.to_string(), z)),
+    for group in saved["groups"].as_array().into_iter().flatten() {
+        if let (Some(name), Some(zones)) = (group["name"].as_str(), group["zones"].as_u64().map(|zones| zones as u16).filter(|zones| *zones != 0)) {
+            match paging.groups.iter_mut().find(|existing| existing.0 == name) {
+                Some(existing) => existing.1 = zones,
+                None => paging.groups.push((name.to_string(), zones)),
             }
         }
     }
-    p.timeout_s = v["timeout_s"].as_f64().unwrap_or(p.timeout_s).clamp(5.0, 300.0);
-    p
+    paging.timeout_seconds = saved["timeout_s"].as_f64().unwrap_or(paging.timeout_seconds).clamp(5.0, 300.0);
+    paging
 }
 
 /// Writes the settings. A write error is ignored. Why: `load` reads them back after a restart.
@@ -46,12 +46,12 @@ pub(crate) fn save() {
     if cfg!(test) {
         return;
     }
-    let s = crate::lock();
-    let v = json!({
-        "stations": s.stations.iter().map(|st| json!({"name": st.name, "src": st.src, "group": st.group, "zones": st.zones, "priority": st.priority, "chime": st.chime})).collect::<Vec<_>>(),
-        "groups": s.groups.iter().map(|(n, z)| json!({"name": n, "zones": z})).collect::<Vec<_>>(),
-        "timeout_s": s.timeout_s,
+    let paging = crate::lock();
+    let settings = json!({
+        "stations": paging.stations.iter().map(|station| json!({"name": station.name, "src": station.source, "group": station.group, "zones": station.zones, "priority": station.priority, "chime": station.chime})).collect::<Vec<_>>(),
+        "groups": paging.groups.iter().map(|(name, zones)| json!({"name": name, "zones": zones})).collect::<Vec<_>>(),
+        "timeout_s": paging.timeout_seconds,
     });
-    drop(s);
-    let _ = std::fs::write(path(), v.to_string());
+    drop(paging);
+    let _ = std::fs::write(path(), settings.to_string());
 }

@@ -25,7 +25,7 @@ impl Plugin for PagingPlugin {
         (path == "/api/paging").then(|| Ok(json_reply(&crate::status())))
     }
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
-        (path == "/api/paging").then(|| loads_obj(body).and_then(|d| crate::post(&d)).map(|v| json_reply(&v)))
+        (path == "/api/paging").then(|| loads_obj(body).and_then(|body| crate::post(&body)).map(|reply| json_reply(&reply)))
     }
 }
 
@@ -40,30 +40,31 @@ pub fn plug() {
     wbs_plugin::params::declare(params());
 }
 
-/// Gives the signal-path step of a zone flow (None for other flows). Why: the signal map shows what feeds a PA zone.
+/// Gives the signal-path step of a zone flow (None for other flows). Why: the signal map shows what feeds a PA (public address) zone.
 fn hop(flow: &str) -> Option<wbs_plugin::path::Hop> {
-    let k = (0..crate::router::ZONES).find(|k| crate::zone_flow(*k) == flow)?;
-    Some(hop_of(&crate::lock().router, k))
+    let zone = (0..crate::router::ZONES).find(|zone| crate::zone_flow(*zone) == flow)?;
+    Some(hop_of(&crate::lock().router, zone))
 }
 
-/// Gives the hop of zone `k` (0 …) from `router`: the live page that plays on the zone now is its input, and its step
-/// names it. Why: the SDP path (a=x-wbs-path) must change when a page starts on the zone and when it ends.
-fn hop_of(router: &crate::router::Router, k: usize) -> wbs_plugin::path::Hop {
-    let mut h = wbs_plugin::path::Hop::new();
+/// Gives the hop of zone `zone` (0 …) from `router`: the live page that plays on the zone now is its input, and its
+/// step names it. Why: the SDP (Session Description Protocol) path (a=x-wbs-path) must change when a page starts on the
+/// zone and when it ends.
+fn hop_of(router: &crate::router::Router, zone: usize) -> wbs_plugin::path::Hop {
+    let mut hop = wbs_plugin::path::Hop::new();
     let mut now = Vec::new();
-    for a in router.active.iter().filter(|a| a.page.zones & (1 << k) != 0) {
-        if let crate::router::Source::Live(f) = &a.page.src {
-            h = h.flow(f.clone());
+    for active in router.active.iter().filter(|active| active.page.zones & (1 << zone) != 0) {
+        if let crate::router::Source::Live(flow) = &active.page.source {
+            hop = hop.flow(flow.clone());
         }
-        now.push(format!("{} (priority {})", a.page.name, a.page.priority));
+        now.push(format!("{} (priority {})", active.page.name, active.page.priority));
     }
     let now = if now.is_empty() { "no page now".to_string() } else { format!("now {}", now.join(", ")) };
-    h.step(format!(
+    hop.step(format!(
         "M718P PAGING ZONE {}: the pages to zone {} by priority, a chime first; no page: COMS ZONE{} (wbs-coms-zone{}); {now}",
-        k + 1,
-        k + 1,
-        k + 1,
-        k + 1
+        zone + 1,
+        zone + 1,
+        zone + 1,
+        zone + 1
     ))
 }
 
@@ -71,10 +72,10 @@ fn hop_of(router: &crate::router::Router, k: usize) -> wbs_plugin::path::Hop {
 pub fn params() -> Vec<wbs_plugin::params::Param> {
     use wbs_plugin::params::Param;
     (1..=crate::STATIONS)
-        .map(|n| {
-            Param::boolean("paging", format!("paging/station{n}/talk"), format!("PAGE STATION {n} · TALK"))
-                .read("/api/paging", format!("/stations/{}/talk", n - 1))
-                .write("/api/paging", format!(r#"{{"station": {n}, "talk": $v}}"#))
+        .map(|station| {
+            Param::boolean("paging", format!("paging/station{station}/talk"), format!("PAGE STATION {station} · TALK"))
+                .read("/api/paging", format!("/stations/{}/talk", station - 1))
+                .write("/api/paging", format!(r#"{{"station": {station}, "talk": $v}}"#))
         })
         .collect()
 }
@@ -86,42 +87,42 @@ mod tests {
     /// Checks the devices and that each parameter reads a value. Why: the host lists them from these.
     #[test]
     fn devices_and_parameters() {
-        let d = super::PagingPlugin.devices();
-        assert_eq!(d[0].writes.len(), 16);
-        assert_eq!(d[0].writes[15], "wbs-paging-zone-16");
-        assert_eq!(d.len(), 1 + crate::STATIONS);
-        let st = crate::status();
-        for p in super::params() {
-            let (_, ptr) = p.get.as_ref().unwrap();
-            assert!(st.pointer(ptr).is_some(), "{} reads nothing at {ptr}", p.path);
+        let devices = super::PagingPlugin.devices();
+        assert_eq!(devices[0].writes.len(), 16);
+        assert_eq!(devices[0].writes[15], "wbs-paging-zone-16");
+        assert_eq!(devices.len(), 1 + crate::STATIONS);
+        let status = crate::status();
+        for parameter in super::params() {
+            let (_, pointer) = parameter.get.as_ref().unwrap();
+            assert!(status.pointer(pointer).is_some(), "{} reads nothing at {pointer}", parameter.path);
         }
     }
 
-    /// A page on zone 16 is the zone's input while it plays; when it ends the path is as before. Why: the SDP
-    /// contract (host/tests/sdp_paths.rs): the path follows what is added to the zone and what is taken from it.
+    /// A page on zone 16 is the zone's input while it plays; when it ends the path is as before. Why: the SDP (Session
+    /// Description Protocol) contract (host/tests/sdp_paths.rs): the path follows what is added to the zone and what is taken from it.
     #[test]
     fn the_path_follows_what_is_added_and_taken() {
         use crate::router::{bits, Page, Router, Source};
         use wbs_plugin::path::Input;
         assert!(super::hop(&crate::zone_flow(15)).is_some(), "a zone flow has a hop");
         assert!(super::hop("wbs-not-a-zone").is_none());
-        let mut r = Router::default();
-        let before = super::hop_of(&r, 15);
-        let id = r.request(Page::new("DESK", Source::Live("wbs-path-test-page".into()), bits(&[16]), 3, false));
-        r.schedule();
-        let during = super::hop_of(&r, 15);
+        let mut router = Router::default();
+        let before = super::hop_of(&router, 15);
+        let id = router.request(Page::new("DESK", Source::Live("wbs-path-test-page".into()), bits(&[16]), 3, false));
+        router.schedule();
+        let during = super::hop_of(&router, 15);
         assert_ne!(during, before, "a page added to the zone changes its path");
         assert!(during.inputs.contains(&Input::Flow("wbs-path-test-page".into())));
         assert!(during.steps[0].contains("DESK"));
-        assert_eq!(super::hop_of(&r, 0), super::hop_of(&Router::default(), 0), "zone 1 has no page");
-        r.cancel(id);
-        assert_eq!(super::hop_of(&r, 15), before, "the page taken: the path as before");
+        assert_eq!(super::hop_of(&router, 0), super::hop_of(&Router::default(), 0), "zone 1 has no page");
+        router.cancel(id);
+        assert_eq!(super::hop_of(&router, 15), before, "the page taken: the path as before");
     }
 
     #[test]
     fn the_app_declares_itself() {
         wbs_plugin::shape::declare(&super::APP);
-        let a = wbs_plugin::shape::app_of("wbs-paging-zone-16").unwrap();
-        assert_eq!((a.name, a.domain.name()), ("PAGING", "INTERCOM"), "wbs-paging-zone-16");
+        let app = wbs_plugin::shape::app_of("wbs-paging-zone-16").unwrap();
+        assert_eq!((app.name, app.domain.name()), ("PAGING", "INTERCOM"), "wbs-paging-zone-16");
     }
 }

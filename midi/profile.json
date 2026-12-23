@@ -1,0 +1,73 @@
+{
+  "midi_ci_version": 2,
+  "status": "draft",
+  "profile_messages": {
+    "20": "Profile Inquiry",
+    "21": "Reply to Profile Inquiry",
+    "22": "Set Profile On",
+    "23": "Set Profile Off",
+    "24": "Profile Enabled Report",
+    "25": "Profile Disabled Report"
+  },
+  "models": [
+    "M718P"
+  ],
+  "names": [
+    "Page Station",
+    "Paging Zones",
+    "Stored Messages"
+  ],
+  "devices": [
+    {
+      "plugin": "paging",
+      "bucket": "PLAYOUT",
+      "bucket_identifier": 15,
+      "profile_identifier": [
+        "7D",
+        "00",
+        "00",
+        "0F",
+        "01"
+      ],
+      "resources": [
+        "ResourceList",
+        "DeviceInfo",
+        "State"
+      ],
+      "parameters": [
+        {
+          "path": "paging/station1/talk",
+          "kind": "bool"
+        },
+        {
+          "path": "paging/station2/talk",
+          "kind": "bool"
+        },
+        {
+          "path": "paging/station3/talk",
+          "kind": "bool"
+        },
+        {
+          "path": "paging/station4/talk",
+          "kind": "bool"
+        },
+        {
+          "path": "paging/station5/talk",
+          "kind": "bool"
+        },
+        {
+          "path": "paging/station6/talk",
+          "kind": "bool"
+        },
+        {
+          "path": "paging/station7/talk",
+          "kind": "bool"
+        },
+        {
+          "path": "paging/station8/talk",
+          "kind": "bool"
+        }
+      ]
+    }
+  ]
+}

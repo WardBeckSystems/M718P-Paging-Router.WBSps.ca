@@ -151,6 +151,20 @@ POST /api/paging {"release": 7} | {"cancel": 7} | {"clear": true}
 POST /api/paging {"group": {"name": "BOWL", "zones": [1, 2, 3]}} | {"group_remove": "BOWL"} | {"timeout_s": 60}
 ```
 
+| Field | Limits |
+|---|---|
+| `station` | 1 … 8 |
+| `set.name` | The Tap keeps 8 characters, in capitals. |
+| `zones` | Zone numbers 1 … 16. Give `zones` or `group`. |
+| `priority` | 1 (life safety) … 4. The default of a `page` is 3. |
+| `page.src` | A flow. Also give `seconds`, 0.1 … 120. |
+| `page.message` | A file name in the messages folder. |
+| `timeout_s` | The Tap limits it to 5 … 300 seconds. |
+
+A `page` body gives `{"id": …}`. Use that number for `release` or `cancel`. All other bodies give the state, as `GET`
+does. A wrong body gives an error text, for example `station 3 has no microphone (set its src)`. The group `ALL` cannot
+be removed. The Tap keeps the stations, the groups and the timeout in `paging.json` beside its log.
+
 ## Parameters
 
 <!-- made:params -->
@@ -173,40 +187,40 @@ Crate [`wbs-paging`](https://github.com/WardBeckSystems/M718P-Paging-Router.WBSp
 
 | Public item | What it does |
 |---|---|
-| `fn dir() -> PathBuf` (`message`) | Gives the messages folder. |
+| `fn messages_folder() -> PathBuf` (`message`) | Gives the messages folder. |
 | `fn list() -> Vec<String>` (`message`) | Gives the names of the messages (their file names), sorted. |
 | `fn load(name: &str, rate: u32) -> Result<Vec<f32>, String>` (`message`) | Decodes message `name` (a file name in the folder, no path) to mono at `rate`. |
 | `fn decode(path: &Path, rate: u32) -> Result<Vec<f32>, String>` (`message`) | Decodes a whole file into mono f32 at `rate` (the channels averaged). |
 | `fn plug()` | Registers the plugin, the signal path and the parameters. |
 | `const ZONES: usize = 16` (`router`) | The number of zones. |
 | `const RATE: u32 = 48_000` (`router`) | The sample rate. |
-| `const CHIME_HZ: [f64; 2] = [783.99, 523.25]` (`router`) | The chime: two notes (G5 then C5) of 0.45 s each, −12 dBFS, each falling away. |
-| `const CHIME_NOTE: u64 = RATE as u64 * 45 / 100` (`router`) | – |
-| `const CHIME_DB: f64 = -12.0` (`router`) | – |
-| `const LIVE_MAX: u64 = RATE as u64 * 120` (`router`) | The longest live page, in samples (120 s). |
-| `const TIMEOUT_S: f64 = 30.0` (`router`) | The default time a page waits in the queue (30 s). |
+| `const CHIME_HERTZ: [f64; 2] = [783.99, 523.25]` (`router`) | The chime: two notes (G5 then C5) of 0.45 seconds each, −12 decibels full scale, each falling away. |
+| `const CHIME_NOTE: u64 = RATE as u64 * 45 / 100` (`router`) | The length of one chime note, samples. |
+| `const CHIME_DECIBELS: f64 = -12.0` (`router`) | The level of the chime, decibels full scale. |
+| `const LONGEST_LIVE: u64 = RATE as u64 * 120` (`router`) | The longest live page, in samples (120 seconds). |
+| `const TIMEOUT_SECONDS: f64 = 30.0` (`router`) | The default time a page waits in the queue (30 seconds). |
 | `enum Source` (`router`) | Where a page's sound comes from. |
 | `struct Page` (`router`) | One page: what, where, how urgent. |
-| `fn new(name: &str, src: Source, zones: u16, priority: u8, chime: bool) -> Page` (`router`, `Page`) | Makes a page. |
+| `fn new(name: &str, source: Source, zones: u16, priority: u8, chime: bool) -> Page` (`router`, `Page`) | Makes a page. |
 | `struct Active` (`router`) | A page that plays: its place in its sound and its two chime tones. |
 | `enum Event` (`router`) | What happened, for the log and the faces. |
 | `struct Router` (`router`) | The router: the queue, the pages that play, the clock. |
 | `fn bits(zones: &[usize]) -> u16` (`router`) | Gives the zones of a list of zone numbers (1 … 16) as bits. |
-| `fn numbers(b: u16) -> Vec<usize>` (`router`) | Gives the zone numbers of bits. |
-| `fn request(&mut self, mut p: Page) -> u64` (`router`, `Router`) | Queues a page. |
+| `fn numbers(bits: u16) -> Vec<usize>` (`router`) | Gives the zone numbers of bits. |
+| `fn request(&mut self, mut page: Page) -> u64` (`router`, `Router`) | Queues a page. |
 | `fn release(&mut self, id: u64)` (`router`, `Router`) | Lets go of a live page's key: it ends (or leaves the queue). |
 | `fn cancel(&mut self, id: u64)` (`router`, `Router`) | Takes a page away, queued or playing. |
 | `fn busy(&self) -> u16` (`router`, `Router`) | The zones that play a page now, as bits. |
-| `fn zone_priority(&self, k: usize) -> Option<u8>` (`router`, `Router`) | Gives the priority that zone `k` (0 …) plays now, if any. |
+| `fn zone_priority(&self, zone: usize) -> Option<u8>` (`router`, `Router`) | Gives the priority that zone `zone` (0 …) plays now, if any. |
 | `fn schedule(&mut self)` (`router`, `Router`) | The queue's turn: old pages dropped, priority 1 cuts in, then each waiting page that finds its zones free starts. |
-| `fn block(&mut self, n: usize, mut read: impl FnMut(&str, usize) -> Vec<f64>) -> Vec<Option<Vec<f64>>>` (`router`, `Router`) | Plays `n` samples: each zone's sound (None: no page, the zone is free), after `schedule`. |
+| `fn block(&mut self, sample_count: usize, mut read: impl FnMut(&str, usize) -> Vec<f64>) -> Vec<Option<Vec<f64>>>` (`router`, `Router`) | Plays `sample_count` samples: each zone's sound (None: no page, the zone is free), after `schedule`. |
 | `const STATIONS: usize = 8` | The number of stations. |
 | `struct Station` | One page station. |
 | `struct Paging` | The paging router's state: the router, the stations, the groups. |
-| `fn zone_flow(k: usize) -> String` | Gives the flow of zone `k` (0 …): wbs-paging-zone-&lt;n>. |
+| `fn zone_flow(zone: usize) -> String` | Gives the flow of zone `zone` (0 …): wbs-paging-zone-&lt;n>. |
 | `fn start()` | Starts the thread once. |
 | `fn status() -> Value` | GET /api/paging. |
-| `fn post(d: &Map<String, Value>) -> Result<Value, String>` | POST /api/paging (the grammar above). |
+| `fn post(body: &Map<String, Value>) -> Result<Value, String>` | POST /api/paging (the grammar above). |
 | `fn devices() -> Vec<wbs_plugin::Device>` | The devices: the router (its zone flows) and each station. |
 
 </details>
@@ -272,7 +286,7 @@ cargo test -p wbs-paging
 - **As a face**: the XTM mounts this repo as `Paging-Router.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
 
   ```ts
-  ['pagingStage', () => import('../Paging-Router.WBSps.ca/web').then((m) => m.PagingView)],
+  ['pagingStage', () => import('../Paging-Router.WBSps.ca/web').then((loaded) => loaded.PagingView)],
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->
@@ -298,6 +312,33 @@ node tools/module-test.mjs Paging-Router.WBSps.ca
 
 - `rust/`: the crate `wbs-paging`, a Tap plugin. `router.rs` holds the rules (tested alone), `engine.rs` the 10 ms thread and the MXL flows, `message.rs` the decoder of the stored messages, `store.rs` the settings (`paging.json`), `plugin.rs` the host connection. `tests/paging.rs` drives the router with the Generators' tones.
 - `web/`: the face, ten modules one unit wide (`index.ts`, `paging.css`).
+
+## MIDI 2.0
+
+The MIDI (Musical Instrument Digital Interface) 2.0 profile is a draft. It is not registered with the MIDI Association.
+Read [midi/README.md](midi/README.md) and [midi/profile.json](midi/profile.json). The tool `tools/midi2_profiles.py`
+(WBSps.ca) writes them. Do not edit them by hand.
+
+Device `paging`: bucket PLAYOUT (15), profile `7D 00 00 0F 01`, parameters `paging/station<n>/talk` for n = 1 … 8.
+
+## Install and deploy
+
+1. Install the Ward-Beck Audio Tap on your computer. On Linux, get the download from the
+   [Tap README](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap#-quick-start) and run `bash install.sh`.
+2. Open the XTM (Ward-Beck XTM console) at https://xtm.wbsps.ca.
+3. Open **PLAYOUT ▸ PAGING**.
+4. For stored messages, put the audio files in `~/Music/Paging`, or set `WBS_PAGING_DIR` to your folder.
+
+To install the Tap from source on Linux, do these steps. The default build of the Tap includes this plugin.
+
+```sh
+git clone --recursive https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap && cd Ward-Beck-Audio-Tap
+linux/install.sh
+```
+
+For a developer: the XTM builds the face. In the XTM folder, run `npm install`, then `npm run dev` for a local page or
+`npm run build` to write `dist/`. The maintainer deploys the site with `python3 deploy.py` from the XTM folder. This
+repo has no deploy step of its own.
 
 ## Licence
 

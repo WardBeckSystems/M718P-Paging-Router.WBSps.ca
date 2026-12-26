@@ -42,3 +42,11 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM, PLAYOUT → PAGI
 4. Station 8 (SAFETY, priority 1) while another talks: it cuts in at once, red zone lamps; the cut station waits.
 5. Put a WAV in `~/Music/Paging`: it shows on the MSG module; NEXT / BACK step, PLAY sends it once, chime first.
 6. CLEAR ends every page.
+
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git. On Linux, first install `libasound2-dev libudev-dev pkg-config`.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```

@@ -5,21 +5,23 @@
 [package]
 name = "wbs-paging"
 description = "The M718P Paging Router: page stations (turrets, any flow, stored messages) to 16 PA zones by 4 priorities, queued, with a chime"
-version.workspace = true
-edition.workspace = true
-license-file.workspace = true
-publish.workspace = true
+version = "26.12.22"
+edition = "2021"
+license = "Apache-2.0"
+publish = false
 
+# The shared crates come from Ward-Beck-Module-Core by tag, so that a clone of this repository builds alone; the
+# Audio Tap patches that address to its core/ folder (WardBeckSystems/Ward-Beck-Audio-Tap#101).
 [dependencies]
-serde_json.workspace = true
-wbs-generators.workspace = true
-wbs-log.workspace = true
-wbs-mxl.workspace = true
-wbs-plugin.workspace = true
-wbs-rackio.workspace = true
-wbs-tally.workspace = true
+serde_json = { version = "1", features = ["preserve_order"] }
+wbs-generators = { git = "https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca", rev = "1d8f53c296c95dd4ff45f1fe09bb11a5e4d59ed6" }
+wbs-log = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
+wbs-mxl = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
+wbs-plugin = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
+wbs-rackio = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
+wbs-tally = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }
 # the stored messages, decoded as the Cart Library decodes its carts (WAV, AIFF, FLAC, MP3, AAC / M4A, ALAC, Ogg Vorbis)
 symphonia = { version = "0.5", default-features = false, features = ["wav", "aiff", "pcm", "adpcm", "flac", "mp3", "aac", "isomp4", "alac", "ogg", "vorbis"] }
 
 [build-dependencies]
-wbs-plugin-build.workspace = true
+wbs-plugin-build = { git = "https://github.com/WardBeckSystems/Ward-Beck-Module-Core", tag = "v1.0.0" }

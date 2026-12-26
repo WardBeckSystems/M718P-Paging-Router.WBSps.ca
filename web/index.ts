@@ -27,6 +27,7 @@ import { dotName } from '../../src/views/xtm/lib/dot-name';
 import { openDotKeyboard } from '../../src/views/xtm/lib/dot-keyboard';
 import { openDotMenu, type DotChoice } from '../../src/views/xtm/lib/dot-select';
 import { wink } from '../../src/modules/wink';
+import { escapeMarkup } from '../../src/core/escape-markup';
 
 /** The address of the Tap. Why: the Tap runs the router and its API (Application Programming Interface). */
 const DAEMON = tapBase();
@@ -41,8 +42,6 @@ interface Paging {
   active: Page[]; queue: Page[]; stations: Station[]; groups: { name: string; zones: number[] }[]; messages: string[]; timeout_s: number;
 }
 
-/** Escapes text for HTML (HyperText Markup Language). Why: names go into innerHTML and attributes. */
-const escapeHtml = (value: unknown): string => String(value ?? '').replace(/[&<>"]/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[character]!));
 
 /** Gives zones as a short name: a group's name when they are one, else "Z 1 2 5". Why: the red ZONES screen. */
 function zonesName(zones: number[], groups: Paging['groups']): string {
@@ -136,13 +135,13 @@ export class PagingView {
   private station(station: Station): string {
     const live = this.state.active.some((page) => page.id === station.page), queued = this.state.queue.some((page) => page.id === station.page);
     const zones = station.zones.length ? zonesName(station.zones, this.state.groups) : station.group;
-    return `<section class="wbs-mod pg-mod${this.online ? '' : ' ir-idle'}" data-pg-station="${station.n}" aria-label="${escapeHtml(`M718P page station ${station.n} ${station.name}`)}">
+    return `<section class="wbs-mod pg-mod${this.online ? '' : ' ir-idle'}" data-pg-station="${station.n}" aria-label="${escapeMarkup(`M718P page station ${station.n} ${station.name}`)}">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M718P</span></div>
-    <span class="pg-name" data-pg-name="${station.n}" role="button" tabindex="0" title="${escapeHtml(`STATION ${station.n}: ${station.name}. Click to name it`)}">${dotName(station.name, 8, '', 'yellow')}</span>
+    <span class="pg-name" data-pg-name="${station.n}" role="button" tabindex="0" title="${escapeMarkup(`STATION ${station.n}: ${station.name}. Click to name it`)}">${dotName(station.name, 8, '', 'yellow')}</span>
     <span class="mf-lbl">ZONES</span>
-    <span class="pg-scr" data-pg-zones="${station.n}" role="button" tabindex="0" title="${escapeHtml(`ZONES ${zones}: click to pick a group`)}">${dotName(zones, 8, '', 'red')}</span>
+    <span class="pg-scr" data-pg-zones="${station.n}" role="button" tabindex="0" title="${escapeMarkup(`ZONES ${zones}: click to pick a group`)}">${dotName(zones, 8, '', 'red')}</span>
     <span class="mf-lbl">MIC</span>
-    <span class="pg-scr" data-pg-src="${station.n}" role="button" tabindex="0" title="${escapeHtml(`MIC: ${station.src || 'none'}. Click to pick the flow it pages from`)}">${dotName(station.src ? station.src.replace(/^wbs-(coms-)?/, '').toUpperCase() : '-', 8, '', 'red')}</span>
+    <span class="pg-scr" data-pg-src="${station.n}" role="button" tabindex="0" title="${escapeMarkup(`MIC: ${station.src || 'none'}. Click to pick the flow it pages from`)}">${dotName(station.src ? station.src.replace(/^wbs-(coms-)?/, '').toUpperCase() : '-', 8, '', 'red')}</span>
     <span class="mf-lbl">PRIORITY</span>
     <div class="pg-pris">${this.priorities(`data-pg-pri="${station.n}" data-pg-p`, station.priority)}</div>
     <div class="pg-lamps">
@@ -157,13 +156,13 @@ export class PagingView {
 
   /** Gives the ZONES module. Why: one look shows which zones are paged and what waits. */
   private zones(): string {
-    const lamps = this.state.zones.map((zone) => `<span class="pg-zone"><i class="ir-led ${zone.priority === 1 ? 'ir-led-red' : 'ir-led-green'}${zone.busy ? ' lit' : ''}" title="${escapeHtml(`ZONE ${zone.n}: ${zone.busy ? `paged, priority ${zone.priority}` : 'free (its intercom key passes)'} · ${zone.flow}`)}"></i><b>${zone.n}</b></span>`).join('');
+    const lamps = this.state.zones.map((zone) => `<span class="pg-zone"><i class="ir-led ${zone.priority === 1 ? 'ir-led-red' : 'ir-led-green'}${zone.busy ? ' lit' : ''}" title="${escapeMarkup(`ZONE ${zone.n}: ${zone.busy ? `paged, priority ${zone.priority}` : 'free (its intercom key passes)'} · ${zone.flow}`)}"></i><b>${zone.n}</b></span>`).join('');
     const queue = this.state.queue;
     const line = queue.length ? `${queue.length} WAIT` : this.state.active.length ? `${this.state.active.length} LIVE` : 'IDLE';
     return `<section class="wbs-mod pg-mod pg-zones-mod${this.online ? '' : ' ir-idle'}" aria-label="M718P zones">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M718P</span></div>
     <span class="mf-lbl">QUEUE</span>
-    <span class="pg-scr" title="${escapeHtml(queue.map((page) => `${page.name} P${page.priority} ${page.waited_s} s`).join(' · ') || 'nothing waits')}">${dotName(line, 8, '', 'red')}</span>
+    <span class="pg-scr" title="${escapeMarkup(queue.map((page) => `${page.name} P${page.priority} ${page.waited_s} s`).join(' · ') || 'nothing waits')}">${dotName(line, 8, '', 'red')}</span>
     <span class="mf-lbl">ZONES</span>
     <div class="pg-zones">${lamps}</div>
     <div class="pg-row pg-clear">${this.key('data-pg-clear', false, 'CLEAR: ends every page, playing or waiting', true)}<span class="mf-silk">CLEAR</span></div>
@@ -179,10 +178,10 @@ export class PagingView {
     return `<section class="wbs-mod pg-mod${this.online ? '' : ' ir-idle'}" aria-label="M718P stored messages">
     <div class="wbs-mod-top"><span>WBS</span><i class="wbs-screw"></i><span>M718P</span></div>
     <span class="mf-lbl">MESSAGE</span>
-    <span class="pg-scr" title="${escapeHtml(messages[this.messageIndex] ?? 'No files in the messages folder (~/Music/Paging)')}">${dotName(name, 8, '', 'red')}</span>
+    <span class="pg-scr" title="${escapeMarkup(messages[this.messageIndex] ?? 'No files in the messages folder (~/Music/Paging)')}">${dotName(name, 8, '', 'red')}</span>
     <div class="pg-row">${this.key('data-pg-msg="-1"', false, 'BACK: the message before')}<span class="mf-silk">BACK</span>${this.key('data-pg-msg="1"', false, 'NEXT: the next message')}<span class="mf-silk">NEXT</span></div>
     <span class="mf-lbl">ZONES</span>
-    <span class="pg-scr" data-pg-zones="msg" role="button" tabindex="0" title="${escapeHtml(`ZONES ${this.messageGroup}: click to pick a group`)}">${dotName(this.messageGroup, 8, '', 'red')}</span>
+    <span class="pg-scr" data-pg-zones="msg" role="button" tabindex="0" title="${escapeMarkup(`ZONES ${this.messageGroup}: click to pick a group`)}">${dotName(this.messageGroup, 8, '', 'red')}</span>
     <span class="mf-lbl">PRIORITY</span>
     <div class="pg-pris">${this.priorities('data-pg-mp', this.messagePriority)}</div>
     <div class="pg-talk">${this.key('data-pg-play', false, 'PLAY: the message once, chime first, to its zones', 'green')}<span class="mf-lbl">PLAY</span></div>

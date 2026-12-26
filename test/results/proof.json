@@ -1,0 +1,118 @@
+{
+ "format": 1,
+ "units": {
+  "api": {
+   "format": 1,
+   "unit": "api",
+   "status": "skipped",
+   "why": "--no-api",
+   "date": "2026-12-26T13:34:56Z",
+   "fingerprint": "9ca614a54f13d3d2efd0a0e923e7ae6c263dba7bc8038a72780cefcc674a1d7e",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "729932734fdf4cc5044a23aeac263e9c6c63b989",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "00c059825bfe"
+  },
+  "checks": {
+   "format": 1,
+   "unit": "checks",
+   "status": "skipped",
+   "why": "none listed",
+   "date": "2026-12-26T13:34:56Z",
+   "fingerprint": "9ca614a54f13d3d2efd0a0e923e7ae6c263dba7bc8038a72780cefcc674a1d7e",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "729932734fdf4cc5044a23aeac263e9c6c63b989",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "00c059825bfe"
+  },
+  "golden": {
+   "format": 1,
+   "unit": "golden",
+   "status": "pass",
+   "why": "1 view(s) as stored",
+   "date": "2026-12-26T13:34:56Z",
+   "fingerprint": "9ca614a54f13d3d2efd0a0e923e7ae6c263dba7bc8038a72780cefcc674a1d7e",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "729932734fdf4cc5044a23aeac263e9c6c63b989",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "00c059825bfe"
+  },
+  "links": {
+   "format": 1,
+   "unit": "links",
+   "status": "pass",
+   "why": "3 pages, 21 links, external skipped",
+   "date": "2026-12-26T13:34:56Z",
+   "fingerprint": "9ca614a54f13d3d2efd0a0e923e7ae6c263dba7bc8038a72780cefcc674a1d7e",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "729932734fdf4cc5044a23aeac263e9c6c63b989",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "00c059825bfe"
+  },
+  "rust": {
+   "format": 1,
+   "unit": "rust",
+   "status": "skipped",
+   "why": "--no-rust",
+   "date": "2026-12-26T13:34:56Z",
+   "fingerprint": "9ca614a54f13d3d2efd0a0e923e7ae6c263dba7bc8038a72780cefcc674a1d7e",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "729932734fdf4cc5044a23aeac263e9c6c63b989",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "00c059825bfe"
+  }
+ },
+ "sets": {
+  "00c059825bfe": [
+   "Paging-Router.WBSps.ca/.github/workflows/links.yml",
+   "Paging-Router.WBSps.ca/.gitignore",
+   "Paging-Router.WBSps.ca/LICENSE",
+   "Paging-Router.WBSps.ca/NOTICE",
+   "Paging-Router.WBSps.ca/README.md",
+   "Paging-Router.WBSps.ca/TEST.md",
+   "Paging-Router.WBSps.ca/docs/bucket.png",
+   "Paging-Router.WBSps.ca/docs/front-m718p-paging-zones.png",
+   "Paging-Router.WBSps.ca/docs/front-m718p-stored-messages.png",
+   "Paging-Router.WBSps.ca/docs/front.png",
+   "Paging-Router.WBSps.ca/docs/pcb.png",
+   "Paging-Router.WBSps.ca/midi/README.md",
+   "Paging-Router.WBSps.ca/midi/profile.json",
+   "Paging-Router.WBSps.ca/module-interface.json",
+   "Paging-Router.WBSps.ca/module.json",
+   "Paging-Router.WBSps.ca/rust/Cargo.toml",
+   "Paging-Router.WBSps.ca/rust/build.rs",
+   "Paging-Router.WBSps.ca/rust/src/engine.rs",
+   "Paging-Router.WBSps.ca/rust/src/lib.rs",
+   "Paging-Router.WBSps.ca/rust/src/message.rs",
+   "Paging-Router.WBSps.ca/rust/src/plugin.rs",
+   "Paging-Router.WBSps.ca/rust/src/router.rs",
+   "Paging-Router.WBSps.ca/rust/src/store.rs",
+   "Paging-Router.WBSps.ca/rust/tests/paging.rs",
+   "Paging-Router.WBSps.ca/test/golden/paging.json",
+   "Paging-Router.WBSps.ca/test/module-test.json",
+   "Paging-Router.WBSps.ca/test/run.mjs",
+   "Paging-Router.WBSps.ca/web/index.ts",
+   "Paging-Router.WBSps.ca/web/paging.css"
+  ]
+ }
+}

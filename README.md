@@ -340,6 +340,14 @@ For a developer: the XTM builds the face. In the XTM folder, run `npm install`, 
 `npm run build` to write `dist/`. The maintainer deploys the site with `python3 deploy.py` from the XTM folder. This
 repo has no deploy step of its own.
 
+## Test this repository alone
+
+A clone of this repository is enough: the shared crates come from git. On Linux, first install `libasound2-dev libudev-dev pkg-config`.
+
+```sh
+cargo test --locked --manifest-path rust/Cargo.toml
+```
+
 ## Licence
 
 Apache License 2.0, see LICENSE and NOTICE. © 2016 Tony Kuzub, contributor and maintainer.

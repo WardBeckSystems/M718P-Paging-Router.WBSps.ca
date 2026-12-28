@@ -32,7 +32,8 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
@@ -66,6 +67,157 @@
         {
           "path": "paging/station8/talk",
           "kind": "bool"
+        }
+      ],
+      "blocks": [
+        {
+          "name": "M718P STATION/microphone",
+          "label": "MIC",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M718P STATION/talk",
+          "label": "TALK KEY",
+          "role": "control",
+          "parameters": [
+            "paging/station1/talk",
+            "paging/station2/talk",
+            "paging/station3/talk",
+            "paging/station4/talk",
+            "paging/station5/talk",
+            "paging/station6/talk",
+            "paging/station7/talk",
+            "paging/station8/talk"
+          ]
+        },
+        {
+          "name": "M718P STATION/limit",
+          "label": "LIVE LIMIT",
+          "role": "switch",
+          "parameters": []
+        },
+        {
+          "name": "M718P MESSAGES/files",
+          "label": "MESSAGE FILES",
+          "role": "store",
+          "parameters": []
+        },
+        {
+          "name": "M718P MESSAGES/decode",
+          "label": "DECODE MONO",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M718P MESSAGES/resample",
+          "label": "RESAMPLE",
+          "role": "processor",
+          "parameters": []
+        },
+        {
+          "name": "M718P MESSAGES/play",
+          "label": "PLAY KEY",
+          "role": "control",
+          "parameters": []
+        },
+        {
+          "name": "M718P ZONES/queue",
+          "label": "PRIORITY QUEUE",
+          "role": "control",
+          "parameters": []
+        },
+        {
+          "name": "M718P ZONES/chime",
+          "label": "CHIME",
+          "role": "generator",
+          "parameters": []
+        },
+        {
+          "name": "M718P ZONES/fade",
+          "label": "FADE IN",
+          "role": "gain",
+          "parameters": []
+        },
+        {
+          "name": "M718P ZONES/talkback",
+          "label": "INTERCOM ZONE KEY",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M718P ZONES/switch",
+          "label": "ZONE SWITCH",
+          "role": "switch",
+          "parameters": []
+        },
+        {
+          "name": "M718P ZONES/output",
+          "label": "ZONE 1-16 OUT",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M718P STATION/microphone",
+          "destination": "M718P STATION/limit",
+          "control": false
+        },
+        {
+          "source": "M718P STATION/limit",
+          "destination": "M718P ZONES/chime",
+          "control": false
+        },
+        {
+          "source": "M718P STATION/talk",
+          "destination": "M718P ZONES/queue",
+          "control": true
+        },
+        {
+          "source": "M718P MESSAGES/files",
+          "destination": "M718P MESSAGES/decode",
+          "control": false
+        },
+        {
+          "source": "M718P MESSAGES/decode",
+          "destination": "M718P MESSAGES/resample",
+          "control": false
+        },
+        {
+          "source": "M718P MESSAGES/resample",
+          "destination": "M718P ZONES/chime",
+          "control": false
+        },
+        {
+          "source": "M718P MESSAGES/play",
+          "destination": "M718P ZONES/queue",
+          "control": true
+        },
+        {
+          "source": "M718P ZONES/chime",
+          "destination": "M718P ZONES/fade",
+          "control": false
+        },
+        {
+          "source": "M718P ZONES/fade",
+          "destination": "M718P ZONES/switch",
+          "control": false
+        },
+        {
+          "source": "M718P ZONES/switch",
+          "destination": "M718P ZONES/output",
+          "control": false
+        },
+        {
+          "source": "M718P ZONES/talkback",
+          "destination": "M718P ZONES/switch",
+          "control": false
+        },
+        {
+          "source": "M718P ZONES/queue",
+          "destination": "M718P ZONES/chime",
+          "control": true
         }
       ]
     }

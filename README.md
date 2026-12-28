@@ -1,5 +1,61 @@
 # M718P Paging Router
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### M718P STATION Page Station (eight)
+
+```mermaid
+flowchart LR
+    M718P_STATION__microphone(["MIC"])
+    M718P_STATION__talk[["TALK KEY"]]
+    M718P_STATION__limit{{"LIVE LIMIT"}}
+    M718P_STATION__microphone --> M718P_STATION__limit
+    M718P_STATION__limit --> M718P_ZONES__chime
+    M718P_STATION__talk -.-> M718P_ZONES__queue
+    M718P_ZONES__chime["M718P ZONES · CHIME"]:::outside
+    M718P_ZONES__queue["M718P ZONES · PRIORITY QUEUE"]:::outside
+    classDef outside stroke-dasharray: 4 4
+```
+
+### M718P MESSAGES Stored Messages
+
+```mermaid
+flowchart LR
+    M718P_MESSAGES__files[("MESSAGE FILES")]
+    M718P_MESSAGES__decode["DECODE MONO"]
+    M718P_MESSAGES__resample["RESAMPLE"]
+    M718P_MESSAGES__play[["PLAY KEY"]]
+    M718P_MESSAGES__files --> M718P_MESSAGES__decode
+    M718P_MESSAGES__decode --> M718P_MESSAGES__resample
+    M718P_MESSAGES__resample --> M718P_ZONES__chime
+    M718P_MESSAGES__play -.-> M718P_ZONES__queue
+    M718P_ZONES__chime["M718P ZONES · CHIME"]:::outside
+    M718P_ZONES__queue["M718P ZONES · PRIORITY QUEUE"]:::outside
+    classDef outside stroke-dasharray: 4 4
+```
+
+### M718P ZONES Paging Zones (sixteen) and queue
+
+```mermaid
+flowchart LR
+    M718P_ZONES__queue[["PRIORITY QUEUE"]]
+    M718P_ZONES__chime(["CHIME"])
+    M718P_ZONES__fade[/"FADE IN"\]
+    M718P_ZONES__talkback(["INTERCOM ZONE KEY"])
+    M718P_ZONES__switch{{"ZONE SWITCH"}}
+    M718P_ZONES__output(["ZONE 1-16 OUT"])
+    M718P_ZONES__chime --> M718P_ZONES__fade
+    M718P_ZONES__fade --> M718P_ZONES__switch
+    M718P_ZONES__switch --> M718P_ZONES__output
+    M718P_ZONES__talkback --> M718P_ZONES__switch
+    M718P_ZONES__queue -.-> M718P_ZONES__chime
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|

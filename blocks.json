@@ -1,0 +1,184 @@
+{
+ "format": 1,
+ "devices": [
+  {
+   "device": "M718P STATION",
+   "title": "Page Station (eight)",
+   "plugin": "paging",
+   "source": [
+    "rust/src/lib.rs",
+    "rust/src/engine.rs",
+    "rust/src/router.rs"
+   ],
+   "blocks": [
+    {
+     "id": "microphone",
+     "label": "MIC",
+     "role": "input",
+     "does": "The picked flow, its channels averaged to mono, 48 kHz"
+    },
+    {
+     "id": "talk",
+     "label": "TALK KEY",
+     "role": "control",
+     "does": "Asks a page for the station's zones at priority 1 to 4",
+     "parameters": [
+      "paging/station1/talk",
+      "paging/station2/talk",
+      "paging/station3/talk",
+      "paging/station4/talk",
+      "paging/station5/talk",
+      "paging/station6/talk",
+      "paging/station7/talk",
+      "paging/station8/talk"
+     ]
+    },
+    {
+     "id": "limit",
+     "label": "LIVE LIMIT",
+     "role": "switch",
+     "does": "The voice passes while the page is live, at most 120 s"
+    }
+   ],
+   "connections": [
+    [
+     "microphone",
+     "limit"
+    ],
+    [
+     "limit",
+     "M718P ZONES:chime"
+    ],
+    [
+     "talk",
+     "M718P ZONES:queue",
+     "control"
+    ]
+   ]
+  },
+  {
+   "device": "M718P MESSAGES",
+   "title": "Stored Messages",
+   "plugin": "paging",
+   "source": [
+    "rust/src/message.rs",
+    "rust/src/router.rs"
+   ],
+   "blocks": [
+    {
+     "id": "files",
+     "label": "MESSAGE FILES",
+     "role": "store",
+     "does": "Sound files under Music/Paging"
+    },
+    {
+     "id": "decode",
+     "label": "DECODE MONO",
+     "role": "processor",
+     "does": "Channels averaged"
+    },
+    {
+     "id": "resample",
+     "label": "RESAMPLE",
+     "role": "processor",
+     "does": "To 48 kHz by linear interpolation"
+    },
+    {
+     "id": "play",
+     "label": "PLAY KEY",
+     "role": "control",
+     "does": "Asks a page for a zone group at priority 1 to 4"
+    }
+   ],
+   "connections": [
+    [
+     "files",
+     "decode"
+    ],
+    [
+     "decode",
+     "resample"
+    ],
+    [
+     "resample",
+     "M718P ZONES:chime"
+    ],
+    [
+     "play",
+     "M718P ZONES:queue",
+     "control"
+    ]
+   ]
+  },
+  {
+   "device": "M718P ZONES",
+   "title": "Paging Zones (sixteen) and queue",
+   "plugin": "paging",
+   "source": [
+    "rust/src/router.rs",
+    "rust/src/engine.rs"
+   ],
+   "blocks": [
+    {
+     "id": "queue",
+     "label": "PRIORITY QUEUE",
+     "role": "control",
+     "does": "By priority then time; priority 1 cuts lower pages; others wait for free zones, dropped after 30 s"
+    },
+    {
+     "id": "chime",
+     "label": "CHIME",
+     "role": "generator",
+     "does": "783.99 Hz then 523.25 Hz, 450 ms each, -12 dBFS, 5 ms attack, exponential decay; then the page"
+    },
+    {
+     "id": "fade",
+     "label": "FADE IN",
+     "role": "gain",
+     "does": "First 96 samples (2 ms) of a page"
+    },
+    {
+     "id": "talkback",
+     "label": "INTERCOM ZONE KEY",
+     "role": "input",
+     "does": "Flows wbs-coms-zone1 to 16"
+    },
+    {
+     "id": "switch",
+     "label": "ZONE SWITCH",
+     "role": "switch",
+     "does": "A zone takes its page, else its intercom flow"
+    },
+    {
+     "id": "output",
+     "label": "ZONE 1-16 OUT",
+     "role": "output",
+     "does": "Sixteen mono flows; busy lamps as tallies"
+    }
+   ],
+   "connections": [
+    [
+     "chime",
+     "fade"
+    ],
+    [
+     "fade",
+     "switch"
+    ],
+    [
+     "switch",
+     "output"
+    ],
+    [
+     "talkback",
+     "switch"
+    ],
+    [
+     "queue",
+     "chime",
+     "control"
+    ]
+   ]
+  }
+ ]
+}

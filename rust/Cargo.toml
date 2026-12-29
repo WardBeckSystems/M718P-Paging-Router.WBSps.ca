@@ -11,7 +11,7 @@ license = "Apache-2.0"
 publish = false
 
 # The shared crates come from Ward-Beck-Module-Core by tag, so that a clone of this repository builds alone; the
-# Audio Tap patches that address to its SUB MODULE - core/ folder (WardBeckSystems/Ward-Beck-Audio-Tap#101).
+# Audio Tap patches that address to its SUB MODULE - SUB MODULE - core/ folder (WardBeckSystems/Ward-Beck-Audio-Tap#101).
 [dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 wbs-generators = { git = "https://github.com/WardBeckSystems/M452S-Generators.WBSps.ca", rev = "1d8f53c296c95dd4ff45f1fe09bb11a5e4d59ed6" }

@@ -5,7 +5,7 @@
 [package]
 name = "wbs-paging"
 description = "The M718P Paging Router: page stations (turrets, any flow, stored messages) to 16 PA zones by 4 priorities, queued, with a chime"
-version = "26.12.22"
+version = "26.12.30"
 edition = "2021"
 license = "Apache-2.0"
 publish = false

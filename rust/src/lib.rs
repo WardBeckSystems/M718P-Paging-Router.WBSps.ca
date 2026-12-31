@@ -358,7 +358,8 @@ pub fn devices() -> Vec<wbs_plugin::Device> {
         // only while it pages: the zones are the router's, a station borrows them (its board's OUT meter)
         writes: if station.page.is_some() { numbers(station.zones).into_iter().map(|zone| zone_flow(zone - 1)).collect() } else { vec![] },
         endpoints: vec![format!("/api/paging#station{}", index + 1)],
-        extra: json!({"priority": station.priority, "zones": numbers(station.zones)}),
+        // `input_places`: one input place, listed also while nothing is connected (XTM (Ward-Beck XTM console) issue 260)
+        extra: json!({"input_places": 1, "priority": station.priority, "zones": numbers(station.zones)}),
     }));
     devices
 }

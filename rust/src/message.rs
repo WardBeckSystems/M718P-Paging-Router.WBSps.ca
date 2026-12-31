@@ -3,7 +3,8 @@
 //!
 //! Why a separate file: the codecs are one job. The decode is the Cart Library's (Cart-Library.WBSps.ca rust/src/
 //! decode.rs), here again because a Tap plugin may not depend on another (host/tests/modular.rs); a page plays from
-//! memory, so the engine never waits for the disk.
+//! memory, so the engine never waits for the disk. wbs-wave reads the WAVE files that symphonia cannot: RF64 and BW64 (more
+//! than 4 gigabytes) and more than 26 channels.
 //!
 //! The folder: WBS_PAGING_DIR, else ~/Music/Paging.
 
@@ -52,6 +53,9 @@ pub fn load(name: &str, rate: u32) -> Result<Vec<f32>, String> {
 
 /// Decodes a whole file into mono f32 at `rate` (the channels averaged). Why: `load`.
 pub fn decode(path: &Path, rate: u32) -> Result<Vec<f32>, String> {
+    if let Some(wave) = wbs_wave::open_file(path)? {
+        return decode_wave(wave, path, rate);
+    }
     let file = File::open(path).map_err(|open_error| format!("{}: {open_error}", path.display()))?;
     let stream = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -91,9 +95,27 @@ pub fn decode(path: &Path, rate: u32) -> Result<Vec<f32>, String> {
             *samples = SampleBuffer::new(audio.capacity() as u64, specification);
         }
         samples.copy_interleaved_ref(audio);
-        mono.extend(samples.samples().chunks(channels).map(|frame| frame.iter().sum::<f32>() / channels as f32));
+        add_mono(&mut mono, samples.samples(), channels);
     }
     Ok(if source_rate == rate { mono } else { resample(&mono, source_rate, rate) })
+}
+
+/// Adds the average of the channels of `samples` to `mono`.
+fn add_mono(mono: &mut Vec<f32>, samples: &[f32], channels: usize) {
+    mono.extend(samples.chunks(channels).map(|frame| frame.iter().sum::<f32>() / channels as f32));
+}
+
+/// Decodes a WAVE file that symphonia cannot read.
+fn decode_wave<Source: std::io::Read>(mut wave: wbs_wave::Wave<Source>, path: &Path, rate: u32) -> Result<Vec<f32>, String> {
+    let (channels, source_rate) = (wave.channel_count(), wave.sample_rate());
+    let mut mono: Vec<f32> = Vec::new();
+    loop {
+        let samples = wave.read().map_err(|error| format!("{}: {error}", path.display()))?;
+        if samples.is_empty() {
+            return Ok(if source_rate == rate { mono } else { resample(&mono, source_rate, rate) });
+        }
+        add_mono(&mut mono, samples, channels);
+    }
 }
 
 /// Changes the rate of mono from `from` to `to`, linear. Why: messages recorded at 44.1 kilohertz play at 48 kilohertz.
@@ -120,5 +142,17 @@ mod tests {
     fn resamples_to_length_and_refuses_paths() {
         assert_eq!(super::resample(&vec![0.0f32; 44_100], 44_100, 48_000).len(), 48_000);
         assert!(super::load("../x.wav", 48_000).is_err());
+    }
+
+    #[test]
+    fn an_rf64_message_plays() {
+        let path = std::env::temp_dir().join(format!("wbs-paging-long-{}.wav", std::process::id()));
+        let mut file = b"RF64\xff\xff\xff\xffWAVEds64\x1c\0\0\0".to_vec();
+        [80u64, 8, 2].iter().for_each(|number| file.extend(number.to_le_bytes()));
+        file.extend(b"\0\0\0\0fmt \x10\0\0\0\x01\0\x02\0\x80\xBB\0\0\0\xEE\x02\0\x04\0\x10\0data\xff\xff\xff\xff");
+        file.extend(b"\0\x40\0\x20\0\xC0\0\xE0");
+        std::fs::write(&path, file).unwrap();
+        assert_eq!(super::decode(&path, 48_000).unwrap(), [0.375, -0.375]);
+        let _ = std::fs::remove_file(&path);
     }
 }

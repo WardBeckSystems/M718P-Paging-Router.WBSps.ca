@@ -159,8 +159,14 @@ fn priority(value: &Value) -> Result<u8, String> {
     value.as_u64().filter(|priority| (1..=4).contains(priority)).map(|priority| priority as u8).ok_or_else(|| "priority: 1 (life safety) … 4".into())
 }
 
+/// The most pages that wait. Why: each page with a message holds its audio in memory until it played.
+const MOST_WAITING: usize = 64;
+
 /// POST /api/paging (the grammar above). Gives GET's reply, or {id} for a page.
 pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
+    // Decoded before the lock: the engine takes the same lock each 10 milliseconds, and a long message held up the pages
+    // that play, also a life safety page.
+    let mut message = body.get("page").and_then(|page| page["message"].as_str()).map(|name| message::load(name, RATE)).transpose()?;
     let mut paging = lock();
     let timeout = (paging.timeout_seconds * RATE as f64) as u64;
     if let Some(number) = body.get("station").and_then(Value::as_u64) {
@@ -213,7 +219,7 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
         let page_priority = asked.get("priority").map(priority).transpose()?.unwrap_or(3);
         let chime = asked.get("chime").and_then(Value::as_bool).unwrap_or(true);
         let mut page = if let Some(message_name) = asked.get("message").and_then(Value::as_str) {
-            let audio = message::load(message_name, RATE)?;
+            let audio = message.take().ok_or("page: no message")?;
             Page::new(message_name, Source::Message(Arc::new(audio)), zones, page_priority, chime)
         } else if let Some(flow) = asked.get("src").and_then(Value::as_str).filter(|flow| !flow.is_empty()) {
             let seconds = asked.get("seconds").and_then(Value::as_f64).filter(|seconds| (0.1..=120.0).contains(seconds)).ok_or("a live page: seconds 0.1 … 120")?;
@@ -224,6 +230,10 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
             return Err("page: src (a flow) or message".into());
         };
         page.timeout = timeout;
+        // A priority 1 page always gets in: it must not wait for the others to go.
+        if paging.router.queue.len() >= MOST_WAITING && page_priority > 1 {
+            return Err(format!("{MOST_WAITING} pages wait already"));
+        }
         let id = paging.router.request(page);
         return Ok(json!({"id": id}));
     }
@@ -331,5 +341,11 @@ mod tests {
         assert!(post(&object(json!({"page": {"src": "x", "zones": [1], "seconds": 1, "priority": 5}}))).is_err());
         assert!(post(&object(json!({"station": 1, "talk": true}))).is_err(), "no microphone yet");
         assert!(post(&object(json!({"group_remove": "all"}))).is_err());
+        // The queue has an end, and a life safety page still gets in.
+        let ask = |priority: u8| post(&object(json!({"page": {"src": "x", "zones": [9], "seconds": 1, "priority": priority}})));
+        let taken = (0..MOST_WAITING + 5).filter(|_| ask(3).is_ok()).count();
+        assert!(taken <= MOST_WAITING && ask(2).is_err(), "{taken}");
+        assert!(ask(1).is_ok());
+        lock().router.queue.clear();
     }
 }

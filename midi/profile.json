@@ -32,40 +32,100 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
         {
+          "path": "inputs/paging/paging-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/paging/paging-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/paging/paging-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
+          "path": "inputs/paging/paging-station-N-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/paging/paging-station-N-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/paging/paging-station-N-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
           "path": "paging/station1/talk",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "paging/station2/talk",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "paging/station3/talk",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "paging/station4/talk",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "paging/station5/talk",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "paging/station6/talk",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "paging/station7/talk",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "paging/station8/talk",
+          "group": "parameter",
           "kind": "bool"
         }
       ],

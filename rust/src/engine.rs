@@ -10,59 +10,77 @@
 //! Why a separate file: the MXL (Media eXchange Layer) and the clock are one job, apart from the rules (router.rs) and
 //! the API (Application Programming Interface, lib.rs).
 
-use crate::router::{Event, RATE, ZONES};
+use crate::router::{Event, Router, ZoneBlocks, RATE, ZONES};
 use crate::{lock, zone_flow};
 use serde_json::json;
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::block_loop::{self, BlockWorker};
+use wbs_rackio::opener::{Clerk, Opener, Tried};
 use wbs_rackio::pace::{loud_slice, Pace, MIXER_REST};
-use wbs_rackio::{Reader, MAXIMUM_BLOCK, RING_SECONDS};
+use wbs_rackio::{HeldReader, MAXIMUM_BLOCK, RING_SECONDS};
 
 /// The time of one pass. Why: a priority-1 page cuts in within one pass (the done-when: 50 milliseconds).
 const PASS: Duration = Duration::from_millis(10);
 
-/// A flow that the router reads, with its place in the ring.
-struct In {
-    reader: Option<Reader>,
-    cursor: usize,
-    tried: Option<Instant>,
+/// The places of the opener: the intercom key of each zone, then the live flows of the pages that play. Why as many as
+/// zones: each page that plays has a zone of its own.
+const PLACES: usize = 2 * ZONES;
+
+/// Reads the next samples of `input`, the channels averaged, over the silence in `samples`; short or closed: silence. Why:
+/// a page and an intercom key are mono.
+fn take(input: &mut Option<HeldReader>, samples: &mut [f64]) {
+    // The check comes immediately before the read: a read of a flow that was made again would make its old files again.
+    let Some(reader) = input.as_mut().filter(|reader| !reader.is_let_go()) else { return };
+    let ready = reader.available().unwrap_or(0).min(samples.len());
+    let channels = reader.read(ready, ready);
+    let share = 1.0 / channels.len().max(1) as f64;
+    for channel in channels {
+        for (sum, sample) in samples.iter_mut().zip(channel) {
+            *sum += f64::from(*sample) * share;
+        }
+    }
 }
 
-impl In {
-    /// Opens `id` (at most once a second), its cursor at the head. Why: a page plays from the moment it starts.
-    fn open(id: &str, now: Instant) -> In {
-        let reader = Reader::open(id).filter(|reader| reader.rate() == RATE && reader.channels() >= 1);
-        let cursor = reader.as_ref().and_then(|reader| reader.head()).unwrap_or(0);
-        In { reader, cursor, tried: Some(now) }
-    }
-    /// Reads `sample_count` samples, the channels averaged; short or closed: silence. Why: a page and an intercom key
-    /// are mono.
-    fn take(&mut self, sample_count: usize) -> Vec<f64> {
-        let mut mono = vec![0.0; sample_count];
-        let Some(reader) = &self.reader else { return mono };
-        let Some(head) = reader.head() else {
-            self.reader = None;
-            return mono;
-        };
-        let ring_length = reader.ring_length().max(1);
-        let mut ready = (head + ring_length - self.cursor) % ring_length;
-        if ready > MAXIMUM_BLOCK {
-            self.cursor = (head + ring_length - MAXIMUM_BLOCK) % ring_length;
-            ready = MAXIMUM_BLOCK;
-        }
-        let ready = ready.min(sample_count);
-        let channels = reader.read(self.cursor, ready);
-        self.cursor = (self.cursor + ready) % ring_length;
-        let share = 1.0 / channels.len().max(1) as f64;
-        for channel in &channels {
-            for (sum, sample) in mono.iter_mut().zip(channel) {
-                *sum += f64::from(*sample) * share;
+/// The work of the opener thread around the opening: the log and the tallies, which the audio thread must not write
+/// (WardBeckSystems/WBSps.ca-Site-building-tools#64).
+#[derive(Default)]
+struct PagingClerk {
+    /// The busy zones as they were last told, as bits (None: not told yet).
+    busy_was: Option<u16>,
+    /// The events that go to the log now.
+    events: Vec<(u64, Event)>,
+}
+
+impl PagingClerk {
+    /// Sets the zone-busy tallies (IS-07 (Interface Specification 07)), on a change.
+    fn tell_busy(&mut self, busy: u16) {
+        for zone in 0..ZONES {
+            let zone_busy = busy & (1 << zone) != 0;
+            if self.busy_was.is_none_or(|busy_was| (busy_was & (1 << zone) != 0) != zone_busy) {
+                wbs_tally::set(&format!("paging/zone{}/busy", zone + 1), &format!("PAGING ZONE {} · BUSY", zone + 1), "PAGING", json!(zone_busy), "paging");
             }
         }
-        mono
+        self.busy_was = Some(busy);
+    }
+}
+
+impl Clerk for PagingClerk {
+    /// Refuses a flow of another rate, tells the busy zones and writes the events into the log.
+    fn settle(&mut self, tried: &mut [Tried]) {
+        for entry in tried {
+            entry.reader = entry.reader.take().filter(|reader| reader.rate() == RATE && reader.channels() >= 1);
+        }
+        let busy = {
+            let mut paging = lock();
+            paging.router.take_not_logged(&mut self.events);
+            paging.router.busy()
+        };
+        self.tell_busy(busy);
+        for (_, event) in &self.events {
+            wbs_log::information("paging", &format!("{event:?}"));
+        }
     }
 }
 
@@ -78,17 +96,20 @@ fn flows() -> Vec<Arc<MxlFlow>> {
         .collect()
 }
 
-/// What the thread keeps from one pass to the next. Why: a test drives it one pass at a time, with its own clock.
+/// What the thread keeps from one pass to the next. Why: a test drives it one pass at a time, with its own clock. Each
+/// buffer stays, so that a pass opens no file and allocates nothing.
 struct Worker {
     zone_flows: Vec<Arc<MxlFlow>>,
-    /// The intercom key of each zone.
-    keys: Vec<In>,
-    /// The live flows of the pages that play.
-    live: HashMap<String, In>,
+    /// The thread that opens and closes the inputs, writes the log and sets the tallies.
+    opener: Opener,
+    /// The opened input of each place of the opener.
+    inputs: Vec<Option<HeldReader>>,
+    key_blocks: Vec<Vec<f64>>,
+    page_blocks: ZoneBlocks,
     /// The time up to which the blocks are made.
     last: Instant,
-    /// The busy zones as they were last told, as bits (None: not told yet).
-    busy_was: Option<u16>,
+    /// The busy zones at the last pass, as bits.
+    busy_was: u16,
     /// PASS while a page plays or waits or an intercom key carries sound, 20 milliseconds once all was silent for 4
     /// seconds (Ward-Beck-Audio-Tap#38). Why: still within the 50 milliseconds in which a page must cut in.
     pace: Pace,
@@ -97,66 +118,98 @@ struct Worker {
     now: fn() -> Instant,
 }
 
-/// What the router gave for one block.
-struct Played {
-    /// Each zone's sound (None: no page).
-    zone_blocks: Vec<Option<Vec<f64>>>,
-    /// The busy zones as bits.
-    busy: u16,
-    /// What happened, each with its time.
-    events: Vec<(u64, Event)>,
-}
-
 /// Gives the intercom flow of zone `zone` (0 …).
 fn key_flow(zone: usize) -> String {
     format!("wbs-coms-zone{}", zone + 1)
 }
 
 impl Worker {
-    fn new(now: fn() -> Instant) -> Worker {
-        let keys = (0..ZONES).map(|zone| In::open(&key_flow(zone), now())).collect();
-        Worker { zone_flows: flows(), keys, live: HashMap::new(), last: now(), busy_was: None, pace: Pace::new(now(), PASS, MIXER_REST), wait: PASS, now }
-    }
-
-    /// Runs the router for `sample_count` samples.
-    fn play_pages(&mut self, sample_count: usize, key_blocks: &[Vec<f64>]) -> Played {
-        let Worker { live, pace, wait, now, .. } = self;
-        let mut paging = lock();
-        // the live flows of the pages that play or wait: opened when their page starts
-        let wanted: Vec<String> = paging.router.active.iter().filter_map(|active| match &active.page.source { crate::router::Source::Live(flow) => Some(flow.clone()), _ => None }).collect();
-        live.retain(|flow, _| wanted.contains(flow));
-        for flow in &wanted {
-            live.entry(flow.clone()).or_insert_with(|| In::open(flow, now()));
-        }
-        let before = paging.router.events.len();
-        let zone_blocks = paging.router.block(sample_count, |flow, wanted_count| live.get_mut(flow).map(|input| input.take(wanted_count)).unwrap_or_else(|| vec![0.0; wanted_count]));
-        let events: Vec<_> = paging.router.events.iter().skip(before.min(paging.router.events.len())).cloned().collect();
-        *wait = pace.after(!paging.router.active.is_empty() || key_blocks.iter().any(|block| loud_slice(block)), now());
-        let busy = paging.router.busy();
-        Played { zone_blocks, busy, events }
-    }
-
-    /// Sets the zone-busy tallies (IS-07 (Interface Specification 07)), on a change.
-    fn tell_busy(&mut self, busy: u16) {
+    /// Makes the worker and the zone flows, and asks `opener` for the intercom keys.
+    fn new(now: fn() -> Instant, opener: Opener) -> Worker {
+        let mut worker = Worker {
+            zone_flows: flows(),
+            opener,
+            inputs: (0..PLACES).map(|_| None).collect(),
+            key_blocks: (0..ZONES).map(|_| Vec::with_capacity(MAXIMUM_BLOCK)).collect(),
+            page_blocks: ZoneBlocks::default(),
+            last: now(),
+            busy_was: 0,
+            pace: Pace::new(now(), PASS, MIXER_REST),
+            wait: PASS,
+            now,
+        };
         for zone in 0..ZONES {
-            let zone_busy = busy & (1 << zone) != 0;
-            if self.busy_was.is_none_or(|busy_was| (busy_was & (1 << zone) != 0) != zone_busy) {
-                wbs_tally::set(&format!("paging/zone{}/busy", zone + 1), &format!("PAGING ZONE {} · BUSY", zone + 1), "PAGING", json!(zone_busy), "paging");
+            worker.opener.want(zone, &key_flow(zone), now());
+        }
+        worker.meet_opener();
+        worker
+    }
+
+    /// Gives the opener thread the wishes, and takes the inputs that it opened, each from its head. Why: a page plays from
+    /// the moment it starts.
+    fn meet_opener(&mut self) {
+        let Worker { opener, inputs, .. } = self;
+        opener.meet(|place, reader| inputs[place].replace(reader));
+    }
+
+    /// Asks for the live flows of the pages that play in `router`, and gives back those of the pages that ended.
+    fn follow_pages(&mut self, router: &Router) {
+        let now = (self.now)();
+        let live_flows = || router.active.iter().filter_map(|active| active.page.live_flow());
+        for place in ZONES..PLACES {
+            let source = self.opener.source(place);
+            if !source.is_empty() && !live_flows().any(|flow| flow == source) {
+                if let Some(reader) = self.inputs[place].take() {
+                    self.opener.give_back(reader);
+                }
+                self.opener.want(place, "", now);
             }
         }
-        self.busy_was = Some(busy);
+        for flow in live_flows() {
+            if place_of(&self.opener, flow).is_none() {
+                if let Some(place) = place_of(&self.opener, "") {
+                    self.opener.want(place, flow, now);
+                }
+            }
+        }
+    }
+
+    /// Runs the router for `sample_count` samples into `page_blocks`, and asks for the flows of the pages that started.
+    fn play_pages(&mut self, sample_count: usize) {
+        let mut paging = lock();
+        let Worker { opener, inputs, page_blocks, .. } = self;
+        let read = |flow: &str, samples: &mut [f64]| {
+            if let Some(place) = place_of(opener, flow) {
+                take(&mut inputs[place], samples);
+            }
+        };
+        paging.router.block_into(sample_count, read, page_blocks);
+        self.follow_pages(&paging.router);
+        let heard = !paging.router.active.is_empty() || self.key_blocks.iter().any(|block| loud_slice(block));
+        self.wait = self.pace.after(heard, (self.now)());
+        let busy = paging.router.busy();
+        if paging.router.has_not_logged() || busy != self.busy_was {
+            self.opener.ask();
+        }
+        self.busy_was = busy;
     }
 }
 
+/// Gives the place of the live flow `flow` in `opener` ("": a free place).
+fn place_of(opener: &Opener, flow: &str) -> Option<usize> {
+    (ZONES..PLACES).find(|place| opener.source(*place) == flow)
+}
+
 impl BlockWorker for Worker {
-    /// Opens the intercom keys again, once a second when gone.
+    /// Gives the flows that are gone or were made again back, and takes what was opened.
     fn rewire(&mut self) {
         let now = (self.now)();
-        for (zone, key) in self.keys.iter_mut().enumerate() {
-            if key.reader.is_none() && key.tried.is_none_or(|tried| now.duration_since(tried) >= Duration::from_secs(1)) {
-                *key = In::open(&key_flow(zone), now);
+        for (place, input) in self.inputs.iter_mut().enumerate() {
+            if let Some(reader) = input.take_if(|reader| reader.is_let_go()) {
+                self.opener.again(place, reader, now);
             }
         }
+        self.meet_opener();
     }
 
     fn mix_block(&mut self) -> Duration {
@@ -166,31 +219,38 @@ impl BlockWorker for Worker {
             return self.wait;
         }
         self.last += Duration::from_secs_f64(sample_count as f64 / RATE as f64);
-        let key_blocks: Vec<Vec<f64>> = self.keys.iter_mut().map(|key| key.take(sample_count)).collect();
-        let Played { zone_blocks, busy, events } = self.play_pages(sample_count, &key_blocks);
-        for (zone, (flow, block)) in self.zone_flows.iter().zip(zone_blocks).enumerate() {
-            wbs_mxl::write_planar(flow, &[block.unwrap_or_else(|| key_blocks[zone].clone())]);
+        for (input, block) in self.inputs.iter_mut().zip(&mut self.key_blocks) {
+            block.clear();
+            block.resize(sample_count, 0.0);
+            take(input, block);
         }
-        if self.busy_was != Some(busy) {
-            self.tell_busy(busy);
+        self.play_pages(sample_count);
+        for (zone, (flow, key_block)) in self.zone_flows.iter().zip(&self.key_blocks).enumerate() {
+            wbs_mxl::write_planar(flow, std::slice::from_ref(self.page_blocks.zone(zone).unwrap_or(key_block)));
         }
-        for (_, event) in events {
-            wbs_log::information("paging", &format!("{event:?}"));
-        }
+        // The wishes go now, so that the flow of a page that started is open at the next pass.
+        self.meet_opener();
         self.wait
     }
 }
 
 /// The thread, real-time on the shared block loop (XTM.WBSps.ca#301). Why: lib.rs `start` runs it once.
 pub fn run() {
-    let make = || {
-        let worker = Worker::new(Instant::now);
+    // The opener thread starts first: a new thread takes the scheduling of the one that makes it.
+    let opener = Opener::start("paging-open", PLACES, PagingClerk::default());
+    let make = move || {
+        let worker = Worker::new(Instant::now, opener);
         // The first block is a whole one.
         std::thread::sleep(PASS);
         worker
     };
     block_loop::run(make, None);
 }
+
+/// The proof that a warm pass allocates nothing.
+#[cfg(test)]
+#[path = "allocation_tests.rs"]
+mod allocation_tests;
 
 /// The recorded blocks of a run.
 #[cfg(test)]

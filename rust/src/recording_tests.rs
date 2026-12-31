@@ -7,7 +7,7 @@
 //! A meant change of the sound: `WBS_GOLDEN_BLESS=1 cargo test -p wbs-paging recorded`, then commit the file. The whole
 //! recording: `WBS_RECORD_FILE=<file>`.
 
-use super::{key_flow, Worker};
+use super::{key_flow, PagingClerk, Worker, PLACES};
 use crate::router::{bits, Page, Router, Source};
 use crate::{lock, state_in_use};
 use serde_json::{json, Map, Value};
@@ -15,32 +15,45 @@ use std::sync::Arc;
 use std::time::Duration;
 use wbs_pass_proof::{Noise, Recording, TestClock};
 use wbs_rackio::block_loop::BlockWorker;
+use wbs_rackio::opener::Opener;
 
 /// The time between two passes, and its frames at 48 kHz.
 const STEP: Duration = Duration::from_millis(10);
 const STEP_FRAMES: usize = 480;
 
 /// The router with its sources, driven by the test.
-struct Room {
-    worker: Worker,
-    sources: Vec<Noise>,
+pub(super) struct Room {
+    pub(super) worker: Worker,
+    clerk: PagingClerk,
+    pub(super) sources: Vec<Noise>,
     recording: Recording,
     pass: usize,
     waits: Vec<Duration>,
 }
 
 impl Room {
-    /// Does `passes` recorded passes.
-    fn run(&mut self, passes: usize) {
-        for _pass in 0..passes {
-            TestClock::advance(STEP);
-            self.pass += 1;
-            // The sources rest one pass in seven, and give their frames on the next.
-            if !self.pass.is_multiple_of(7) {
-                for source in &mut self.sources {
-                    source.write(if self.pass % 7 == 1 { 2 * STEP_FRAMES } else { STEP_FRAMES });
-                }
+    /// Moves the clock one step on, and writes the sources.
+    pub(super) fn feed(&mut self) {
+        TestClock::advance(STEP);
+        self.pass += 1;
+        // The sources rest one pass in seven, and give their frames on the next.
+        if !self.pass.is_multiple_of(7) {
+            for source in &mut self.sources {
+                source.write(if self.pass % 7 == 1 { 2 * STEP_FRAMES } else { STEP_FRAMES });
             }
+        }
+    }
+
+    /// Does one look of the opener thread. Why: the test has no thread, so that each run is the same.
+    pub(super) fn look(&mut self) {
+        self.worker.opener.desk().look(TestClock::now(), &mut self.clerk);
+    }
+
+    /// Does `passes` recorded passes, with a look of the opener thread before each.
+    pub(super) fn run(&mut self, passes: usize) {
+        for _pass in 0..passes {
+            self.feed();
+            self.look();
             let wait = self.worker.pass();
             if self.waits.last() != Some(&wait) {
                 self.waits.push(wait);
@@ -56,16 +69,93 @@ impl Room {
     }
 }
 
+impl Room {
+    /// Makes the router as new, with these sources, and its worker.
+    pub(super) fn new(sources: Vec<Noise>) -> Room {
+        lock().router = Router::default();
+        TestClock::start_again();
+        let worker = Worker::new(TestClock::now, Opener::new(PLACES));
+        let mut recording = Recording::new("wbs-paging-zone-");
+        recording.follow();
+        let mut room = Room { worker, clerk: PagingClerk::default(), sources, recording, pass: 0, waits: Vec::new() };
+        // The clock stands still: the pass takes the intercom keys and writes nothing.
+        room.look();
+        room.worker.pass();
+        room
+    }
+}
+
+/// The router keeps the newest 64 events, and the log gets every one, also those of a page that a person cancels.
+#[test]
+fn every_event_reaches_the_log() {
+    let _alone = state_in_use();
+    let mut room = Room::new(Vec::new());
+    let (before, _) = wbs_log::tail_since(0, 0);
+    let mut expected = Vec::new();
+    for _page in 0..50 {
+        let number = lock().router.request(Page::new("SHORT", Source::Message(Arc::new(vec![0.1; 100])), bits(&[1]), 4, false));
+        room.run(2);
+        expected.extend([format!("Started({number})"), format!("Ended({number})")]);
+    }
+    let cancelled = lock().router.request(Page::new("DESK", Source::Live("test-missing".into()), bits(&[1]), 4, false));
+    room.run(1);
+    lock().router.cancel(cancelled);
+    room.run(1);
+    room.look();
+    expected.extend([format!("Started({cancelled})"), format!("Ended({cancelled})")]);
+    let logged: Vec<String> = wbs_log::tail_since(before, 1000).1.iter().filter_map(|line| line.split_once("[paging] ").map(|(_, event)| event.to_string())).collect();
+    assert_eq!(logged, expected);
+    let kept: Vec<String> = lock().router.events.iter().map(|(_, event)| format!("{event:?}")).collect();
+    assert_eq!(kept, expected[expected.len() - 64..], "the newest 64 stay");
+}
+
+/// Gives the loudest sample that zone `zone` (0 …) got in the next pass.
+fn loudest(room: &mut Room, zone: usize, has_look: bool) -> f32 {
+    room.feed();
+    if has_look {
+        room.look();
+    }
+    let from = room.worker.zone_flows[zone].write_head();
+    room.worker.pass();
+    room.worker.zone_flows[zone].read_planar(from, STEP_FRAMES)[0].iter().fold(0.0, |peak: f32, sample| peak.max(sample.abs()))
+}
+
+/// Gives the number of passes from the request of a page to its first sound. The look of the opener thread comes
+/// `late` passes late.
+fn passes_to_sound(late: usize) -> usize {
+    let mut room = Room::new(vec![Noise::new("test-desk", 2, 0.3)]);
+    room.run(14);
+    lock().router.request(Page::new("DESK", Source::Live("test-desk".into()), bits(&[1]), 3, false));
+    (0..20).position(|pass| loudest(&mut room, 0, !(1..=late).contains(&pass)) > 0.0).expect("the page is heard")
+}
+
+/// A page is heard at its third pass, as when the audio thread opened the flow itself; a look that comes late delays it by
+/// that time and no more.
+#[test]
+fn a_page_starts_as_soon_as_its_flow_is_open() {
+    let _alone = state_in_use();
+    assert_eq!([0, 1, 2].map(passes_to_sound), [2, 3, 4]);
+}
+
+/// A microphone and an intercom key whose writers make their flows again are heard again, while the page plays on.
+#[test]
+fn a_source_that_is_made_again_is_heard_again() {
+    let _alone = state_in_use();
+    let mut room = Room::new(vec![Noise::new("test-desk", 2, 0.3), Noise::new(&key_flow(2), 1, 0.1)]);
+    lock().router.request(Page::new("DESK", Source::Live("test-desk".into()), bits(&[1]), 3, false));
+    room.run(10);
+    assert_eq!(wbs_tally::value("paging/zone1/busy"), Some(json!(true)), "the opener thread told it");
+    for (source, name) in room.sources.iter_mut().zip(["test-desk".to_string(), key_flow(2)]) {
+        std::mem::replace(source, Noise::new(&name, 1, 0.3)).flow.close();
+    }
+    room.run(15);
+    assert!([0, 2].map(|zone| (0..7).map(|_| loudest(&mut room, zone, true)).fold(0.0, f32::max)).iter().all(|peak| *peak > 0.0));
+}
+
 #[test]
 fn the_recorded_blocks_are_the_same() {
     let _alone = state_in_use();
-    lock().router = Router::default();
-    TestClock::start_again();
-    let sources = vec![Noise::new("test-desk", 2, 0.3), Noise::new("test-safety", 1, 0.2), Noise::new(&key_flow(2), 1, 0.1)];
-    let worker = Worker::new(TestClock::now);
-    let mut recording = Recording::new("wbs-paging-zone-");
-    recording.follow();
-    let mut room = Room { worker, sources, recording, pass: 0, waits: Vec::new() };
+    let mut room = Room::new(vec![Noise::new("test-desk", 2, 0.3), Noise::new("test-safety", 1, 0.2), Noise::new(&key_flow(2), 1, 0.1)]);
     let mut results = Map::new();
     let request = |page: Page| lock().router.request(page);
 

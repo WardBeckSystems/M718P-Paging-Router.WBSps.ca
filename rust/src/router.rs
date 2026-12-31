@@ -133,6 +133,8 @@ pub struct Router {
     pub active: Vec<Active>,
     /// the last 64 events, each with its time (samples)
     pub events: VecDeque<(u64, Event)>,
+    /// the events that nobody took for the log yet
+    not_logged: Vec<(u64, Event)>,
     /// samples since the router started
     pub now: u64,
     next: u64,
@@ -175,7 +177,15 @@ impl Router {
         }
     }
 
+    /// Gives the events since the last call, oldest first, for the log.
+    ///
+    /// Why a list of its own: `events` keeps its newest 64 only, so its length does not tell what is new.
+    pub fn take_not_logged(&mut self) -> Vec<(u64, Event)> {
+        std::mem::take(&mut self.not_logged)
+    }
+
     fn log(&mut self, event: Event) {
+        self.not_logged.push((self.now, event.clone()));
         self.events.push_back((self.now, event));
         while self.events.len() > 64 {
             self.events.pop_front();

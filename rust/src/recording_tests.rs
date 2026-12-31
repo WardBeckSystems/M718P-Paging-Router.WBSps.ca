@@ -56,16 +56,45 @@ impl Room {
     }
 }
 
+impl Room {
+    /// Makes the router as new, with these sources, and its worker.
+    fn new(sources: Vec<Noise>) -> Room {
+        lock().router = Router::default();
+        TestClock::start_again();
+        let worker = Worker::new(TestClock::now);
+        let mut recording = Recording::new("wbs-paging-zone-");
+        recording.follow();
+        Room { worker, sources, recording, pass: 0, waits: Vec::new() }
+    }
+}
+
+/// The router keeps the newest 64 events, and the log gets every one, also those of a page that a person cancels.
+#[test]
+fn every_event_reaches_the_log() {
+    let _alone = state_in_use();
+    let mut room = Room::new(Vec::new());
+    let (before, _) = wbs_log::tail_since(0, 0);
+    let mut expected = Vec::new();
+    for _page in 0..50 {
+        let number = lock().router.request(Page::new("SHORT", Source::Message(Arc::new(vec![0.1; 100])), bits(&[1]), 4, false));
+        room.run(2);
+        expected.extend([format!("Started({number})"), format!("Ended({number})")]);
+    }
+    let cancelled = lock().router.request(Page::new("DESK", Source::Live("test-missing".into()), bits(&[1]), 4, false));
+    room.run(1);
+    lock().router.cancel(cancelled);
+    room.run(1);
+    expected.extend([format!("Started({cancelled})"), format!("Ended({cancelled})")]);
+    let logged: Vec<String> = wbs_log::tail_since(before, 1000).1.iter().filter_map(|line| line.split_once("[paging] ").map(|(_, event)| event.to_string())).collect();
+    assert_eq!(logged, expected);
+    let kept: Vec<String> = lock().router.events.iter().map(|(_, event)| format!("{event:?}")).collect();
+    assert_eq!(kept, expected[expected.len() - 64..], "the newest 64 stay");
+}
+
 #[test]
 fn the_recorded_blocks_are_the_same() {
     let _alone = state_in_use();
-    lock().router = Router::default();
-    TestClock::start_again();
-    let sources = vec![Noise::new("test-desk", 2, 0.3), Noise::new("test-safety", 1, 0.2), Noise::new(&key_flow(2), 1, 0.1)];
-    let worker = Worker::new(TestClock::now);
-    let mut recording = Recording::new("wbs-paging-zone-");
-    recording.follow();
-    let mut room = Room { worker, sources, recording, pass: 0, waits: Vec::new() };
+    let mut room = Room::new(vec![Noise::new("test-desk", 2, 0.3), Noise::new("test-safety", 1, 0.2), Noise::new(&key_flow(2), 1, 0.1)]);
     let mut results = Map::new();
     let request = |page: Page| lock().router.request(page);
 

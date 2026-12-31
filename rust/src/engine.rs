@@ -128,9 +128,8 @@ impl Worker {
         for flow in &wanted {
             live.entry(flow.clone()).or_insert_with(|| In::open(flow, now()));
         }
-        let before = paging.router.events.len();
         let zone_blocks = paging.router.block(sample_count, |flow, wanted_count| live.get_mut(flow).map(|input| input.take(wanted_count)).unwrap_or_else(|| vec![0.0; wanted_count]));
-        let events: Vec<_> = paging.router.events.iter().skip(before.min(paging.router.events.len())).cloned().collect();
+        let events = paging.router.take_not_logged();
         *wait = pace.after(!paging.router.active.is_empty() || key_blocks.iter().any(|block| loud_slice(block)), now());
         let busy = paging.router.busy();
         Played { zone_blocks, busy, events }

@@ -243,30 +243,7 @@ Hold the model number M718P for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#paging](https://xtm.wbsps.ca/#paging). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-**M718P Page Station**
-
-1. PICK the microphone at MIC.
-2. PICK a group at ZONES.
-3. PUSH PRIORITY 3. Keep 1 for life safety.
-4. WATCH CHIME. Lit: two notes play before you.
-5. HOLD TALK. Speak after the chime.
-6. WATCH LIVE turn green. QUEUE means wait.
-
-**M718P Paging Zones**
-
-1. HOLD the talk key of a page station.
-2. WATCH ZONES. A lit lamp has a page.
-3. WATCH QUEUE count the pages that wait.
-4. PUSH CLEAR to end every page.
-5. WATCH every zone lamp go out.
-
-**M718P Stored Messages**
-
-1. PUSH NEXT to find the MESSAGE.
-2. PICK a group at ZONES.
-3. PUSH PRIORITY 3. Keep 1 for life safety.
-4. PUSH PLAY. The chime comes first.
-5. WATCH the lamps at PAGING ZONES light up.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 Open **PLAYOUT ▸ PAGING** in the XTM.

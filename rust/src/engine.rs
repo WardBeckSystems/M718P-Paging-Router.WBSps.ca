@@ -19,7 +19,7 @@ use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::block_loop::{self, BlockWorker};
 use wbs_rackio::opener::{Clerk, Opener, Tried};
 use wbs_rackio::pace::{loud_slice, Pace, MIXER_REST};
-use wbs_rackio::{HeldReader, MAXIMUM_BLOCK, RING_SECONDS};
+use wbs_rackio::{HeldReader, MAXIMUM_BLOCK, MAXIMUM_CHANNELS, RING_SECONDS};
 
 /// The time of one pass. Why: a priority-1 page cuts in within one pass (the done-when: 50 milliseconds).
 const PASS: Duration = Duration::from_millis(10);
@@ -66,11 +66,34 @@ impl PagingClerk {
     }
 }
 
+/// Refuses a flow that the zones cannot play, and logs the reason when it is another one than at the last try.
+///
+/// Why the channels: the audio thread reads each of them, and a flow of another program can have 1024.
+fn refuse_unfit(entry: &mut Tried) {
+    let Some(reader) = &entry.reader else {
+        if entry.is_new {
+            entry.problem.clear();
+        }
+        return;
+    };
+    let (rate, channel_count) = (reader.rate(), reader.channels());
+    if rate == RATE && (1..=MAXIMUM_CHANNELS).contains(&channel_count) {
+        entry.problem.clear();
+        return;
+    }
+    let problem = format!("{}: {rate} Hz, {channel_count} channels (the zones take {RATE} Hz, 1 … {MAXIMUM_CHANNELS} channels)", entry.source);
+    if entry.problem != problem {
+        wbs_log::warn("paging", &problem);
+    }
+    entry.problem = problem;
+    entry.reader = None;
+}
+
 impl Clerk for PagingClerk {
-    /// Refuses a flow of another rate, tells the busy zones and writes the events into the log.
+    /// Refuses a flow of another rate or with too many channels, tells the busy zones and writes the events into the log.
     fn settle(&mut self, tried: &mut [Tried]) {
         for entry in tried {
-            entry.reader = entry.reader.take().filter(|reader| reader.rate() == RATE && reader.channels() >= 1);
+            refuse_unfit(entry);
         }
         let busy = {
             let mut paging = lock();
@@ -256,3 +279,21 @@ mod allocation_tests;
 #[cfg(test)]
 #[path = "recording_tests.rs"]
 mod recording_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use wbs_rackio::Reader;
+
+    /// A flow of 65 channels or of another rate is refused with its reason; one of 64 channels is kept.
+    #[test]
+    fn a_flow_that_the_zones_cannot_play_is_refused() {
+        let base = std::env::temp_dir().join(format!("wbs-paging-wide-{}", std::process::id()));
+        for (rate, channel_count, is_kept) in [(RATE, MAXIMUM_CHANNELS, true), (RATE, MAXIMUM_CHANNELS + 1, false), (44_100, 2, false)] {
+            let flow = MxlFlow::new(&base.to_string_lossy(), "dom", "test-wide", "WIDE", rate, channel_count, 4800, 256, "generator");
+            let mut tried = [Tried { place: 0, source: "test-wide".into(), is_new: true, reader: Some(Reader::Own(Arc::new(flow))), problem: String::new() }];
+            PagingClerk::default().settle(&mut tried);
+            assert_eq!((tried[0].reader.is_some(), tried[0].problem.is_empty()), (is_kept, is_kept), "{rate} {channel_count}: {}", tried[0].problem);
+        }
+    }
+}

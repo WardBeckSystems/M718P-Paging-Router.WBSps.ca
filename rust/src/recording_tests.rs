@@ -8,8 +8,8 @@
 //! recording: `WBS_RECORD_FILE=<file>`.
 
 use super::{key_flow, Worker};
-use crate::lock;
-use crate::router::{bits, Page, Source};
+use crate::router::{bits, Page, Router, Source};
+use crate::{lock, state_in_use};
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 use std::time::Duration;
@@ -58,6 +58,8 @@ impl Room {
 
 #[test]
 fn the_recorded_blocks_are_the_same() {
+    let _alone = state_in_use();
+    lock().router = Router::default();
     TestClock::start_again();
     let sources = vec![Noise::new("test-desk", 2, 0.3), Noise::new("test-safety", 1, 0.2), Noise::new(&key_flow(2), 1, 0.1)];
     let worker = Worker::new(TestClock::now);

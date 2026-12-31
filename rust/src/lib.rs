@@ -103,6 +103,13 @@ pub fn zone_flow(zone: usize) -> String {
     format!("wbs-paging-zone-{}", zone + 1)
 }
 
+/// Keeps the tests that use the one state apart. Why: they run beside each other in one program.
+#[cfg(test)]
+fn state_in_use() -> MutexGuard<'static, ()> {
+    static ALONE: Mutex<()> = Mutex::new(());
+    ALONE.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 static STARTED: AtomicBool = AtomicBool::new(false);
 
 /// Starts the thread once. Why: the host may call start more than once.
@@ -352,6 +359,7 @@ mod tests {
 
     #[test]
     fn stations_groups_and_pages_by_the_api() {
+        let _alone = state_in_use();
         let object = |value: Value| value.as_object().unwrap().clone();
         post(&object(json!({"group": {"name": "bowl", "zones": [1, 2, 3]}}))).unwrap();
         post(&object(json!({"station": 2, "set": {"src": "wbs-gen-1k", "group": "BOWL", "priority": 2, "name": "pa desk"}}))).unwrap();

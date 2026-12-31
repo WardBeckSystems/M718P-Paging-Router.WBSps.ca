@@ -208,7 +208,7 @@ export class PagingView {
     const data = control.dataset;
     if (data.pgName) {
       const station = this.state.stations[+data.pgName - 1]!;
-      openDotKeyboard({ title: `STATION ${station.n}`, value: station.name, max: 8, words: this.state.stations.map((other) => other.name), done: (typed) => void this.post({ station: station.n, set: { name: typed || `STN ${station.n}` } }) });
+      openDotKeyboard({ title: `STATION ${station.n}`, value: station.name, maximum: 8, words: this.state.stations.map((other) => other.name), done: (typed) => void this.post({ station: station.n, set: { name: typed || `STN ${station.n}` } }) });
     } else if (data.pgZones === 'msg') {
       this.pickGroup(control, this.messageGroup, (group) => { this.messageGroup = group; this.render(); });
     } else if (data.pgZones) {

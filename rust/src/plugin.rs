@@ -4,7 +4,7 @@
 //!
 //! Why a separate file: the connection to the host is one job, apart from the router. The host calls `plug`.
 
-use wbs_plugin::reply::loads_obj;
+use wbs_plugin::reply::loads_object;
 use wbs_plugin::{json_reply, Plugin, RouteResult};
 
 /// The paging router's plugin. Why: the host finds the routes, the devices and the start through `Plugin`.
@@ -25,7 +25,7 @@ impl Plugin for PagingPlugin {
         (path == "/api/paging").then(|| Ok(json_reply(&crate::status())))
     }
     fn post(&self, path: &str, body: &str) -> Option<RouteResult> {
-        (path == "/api/paging").then(|| loads_obj(body).and_then(|body| crate::post(&body)).map(|reply| json_reply(&reply)))
+        (path == "/api/paging").then(|| loads_object(body).and_then(|body| crate::post(&body)).map(|reply| json_reply(&reply)))
     }
 }
 
@@ -69,11 +69,11 @@ fn hop_of(router: &crate::router::Router, zone: usize) -> wbs_plugin::path::Hop 
 }
 
 /// Gives TALK of each station (paging/station<n>/talk). Why: IS-07, IS-12, LOGIC and a STREAM DECK key page by them.
-pub fn params() -> Vec<wbs_plugin::params::Param> {
-    use wbs_plugin::params::Param;
+pub fn params() -> Vec<wbs_plugin::params::Parameter> {
+    use wbs_plugin::params::Parameter;
     (1..=crate::STATIONS)
         .map(|station| {
-            Param::boolean("paging", format!("paging/station{station}/talk"), format!("PAGE STATION {station} · TALK"))
+            Parameter::boolean("paging", format!("paging/station{station}/talk"), format!("PAGE STATION {station} · TALK"))
                 .read("/api/paging", format!("/stations/{}/talk", station - 1))
                 .write("/api/paging", format!(r#"{{"station": {station}, "talk": $v}}"#))
         })

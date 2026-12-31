@@ -18,7 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wbs_mxl::{engine, MxlFlow};
 use wbs_rackio::pace::{loud_slice, Pace, MIXER_REST};
-use wbs_rackio::{Reader, MAX_BLOCK, RING_S};
+use wbs_rackio::{Reader, MAXIMUM_BLOCK, RING_SECONDS};
 
 /// The time of one pass. Why: a priority-1 page cuts in within one pass (the done-when: 50 milliseconds).
 const PASS: Duration = Duration::from_millis(10);
@@ -46,11 +46,11 @@ impl In {
             self.reader = None;
             return mono;
         };
-        let ring_length = reader.len().max(1);
+        let ring_length = reader.ring_length().max(1);
         let mut ready = (head + ring_length - self.cursor) % ring_length;
-        if ready > MAX_BLOCK {
-            self.cursor = (head + ring_length - MAX_BLOCK) % ring_length;
-            ready = MAX_BLOCK;
+        if ready > MAXIMUM_BLOCK {
+            self.cursor = (head + ring_length - MAXIMUM_BLOCK) % ring_length;
+            ready = MAXIMUM_BLOCK;
         }
         let ready = ready.min(sample_count);
         let channels = reader.read(self.cursor, ready);
@@ -70,7 +70,7 @@ fn flows() -> Vec<Arc<MxlFlow>> {
     let mxl_engine = engine();
     (0..ZONES)
         .map(|zone| {
-            let flow = Arc::new(MxlFlow::new(&mxl_engine.shm_base_dir(), &mxl_engine.domain_id(), &zone_flow(zone), &format!("M718P PAGING ZONE {}", zone + 1), RATE, 1, RATE as usize * RING_S, 256, "paging"));
+            let flow = Arc::new(MxlFlow::new(&mxl_engine.shared_memory_base_folder(), &mxl_engine.domain_id(), &zone_flow(zone), &format!("M718P PAGING ZONE {}", zone + 1), RATE, 1, RATE as usize * RING_SECONDS, 256, "paging"));
             wbs_mxl::register_flow(flow.clone());
             flow
         })
@@ -79,7 +79,7 @@ fn flows() -> Vec<Arc<MxlFlow>> {
 
 /// The thread. Why: lib.rs `start` runs it once.
 pub fn run() {
-    let _ = wbs_rackio::rt::promote(wbs_rackio::rt::PRIO);
+    let _ = wbs_rackio::real_time::promote(wbs_rackio::real_time::PRIORITY);
     let zone_flows = flows();
     let mut keys: Vec<In> = (0..ZONES).map(|zone| In::open(&format!("wbs-coms-zone{}", zone + 1))).collect();
     let mut live: HashMap<String, In> = HashMap::new();
@@ -91,7 +91,7 @@ pub fn run() {
     let mut wait = PASS;
     loop {
         std::thread::sleep(wait);
-        let sample_count = ((last.elapsed().as_secs_f64() * RATE as f64) as usize).min(MAX_BLOCK);
+        let sample_count = ((last.elapsed().as_secs_f64() * RATE as f64) as usize).min(MAXIMUM_BLOCK);
         if sample_count == 0 {
             continue;
         }
@@ -131,7 +131,7 @@ pub fn run() {
             busy_was = busy;
         }
         for (_, event) in events {
-            wbs_log::info("paging", &format!("{event:?}"));
+            wbs_log::information("paging", &format!("{event:?}"));
         }
     }
 }

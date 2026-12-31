@@ -46,12 +46,12 @@ pub(crate) fn save() {
     if cfg!(test) {
         return;
     }
-    let paging = crate::lock();
+    // The audio thread waits for this lock: it is held for the copy only.
+    let paging = crate::Snapshot::of(&crate::lock());
     let settings = json!({
         "stations": paging.stations.iter().map(|station| json!({"name": station.name, "src": station.source, "group": station.group, "zones": station.zones, "priority": station.priority, "chime": station.chime})).collect::<Vec<_>>(),
         "groups": paging.groups.iter().map(|(name, zones)| json!({"name": name, "zones": zones})).collect::<Vec<_>>(),
         "timeout_s": paging.timeout_seconds,
     });
-    drop(paging);
     let _ = std::fs::write(path(), settings.to_string());
 }

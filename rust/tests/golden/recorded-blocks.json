@@ -1,0 +1,141 @@
+{
+  "the intercom key of zone 3": {
+    "flows": {
+      "wbs-paging-zone-1": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-10": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-11": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-12": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-13": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-14": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-15": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-16": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-2": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-3": "14400 frames 3ae507368f96c5c1",
+      "wbs-paging-zone-4": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-5": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-6": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-7": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-8": "14400 frames 1a2616747e04bcdb",
+      "wbs-paging-zone-9": "14400 frames 1a2616747e04bcdb"
+    },
+    "waits": "[10ms]",
+    "events": []
+  },
+  "a page with its chime": {
+    "flows": {
+      "wbs-paging-zone-1": "76800 frames 37bc4d661752d5e1",
+      "wbs-paging-zone-10": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-11": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-12": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-13": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-14": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-15": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-16": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-2": "76800 frames 37bc4d661752d5e1",
+      "wbs-paging-zone-3": "76800 frames cac4b166285a7ca3",
+      "wbs-paging-zone-4": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-5": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-6": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-7": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-8": "76800 frames 788c6a3eca8150e8",
+      "wbs-paging-zone-9": "76800 frames 788c6a3eca8150e8"
+    },
+    "waits": "[10ms]",
+    "events": [
+      "14400 Started(1)"
+    ]
+  },
+  "a page that was cut in": {
+    "flows": {
+      "wbs-paging-zone-1": "105600 frames d2efb1abd80cff6c",
+      "wbs-paging-zone-10": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-11": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-12": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-13": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-14": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-15": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-16": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-2": "105600 frames 5ae9532dce82df0f",
+      "wbs-paging-zone-3": "105600 frames 007505579eec6d54",
+      "wbs-paging-zone-4": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-5": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-6": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-7": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-8": "105600 frames ec120bdc36aabd60",
+      "wbs-paging-zone-9": "105600 frames ec120bdc36aabd60"
+    },
+    "waits": "[10ms]",
+    "events": [
+      "14400 Started(1)",
+      "76800 Cut(1, 2)",
+      "76800 Started(2)",
+      "86400 Ended(2)",
+      "86880 Started(1)",
+      "96000 Ended(1)"
+    ]
+  },
+  "a message and a flow that is not there": {
+    "flows": {
+      "wbs-paging-zone-1": "115200 frames 765991aea5d2c536",
+      "wbs-paging-zone-10": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-11": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-12": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-13": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-14": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-15": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-16": "115200 frames df29704769420a6b",
+      "wbs-paging-zone-2": "115200 frames 49b2aefaa12120a1",
+      "wbs-paging-zone-3": "115200 frames 0a068cde60664e0b",
+      "wbs-paging-zone-4": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-5": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-6": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-7": "115200 frames df29704769420a6b",
+      "wbs-paging-zone-8": "115200 frames d920d90a7b34ada2",
+      "wbs-paging-zone-9": "115200 frames d920d90a7b34ada2"
+    },
+    "waits": "[10ms]",
+    "events": [
+      "14400 Started(1)",
+      "76800 Cut(1, 2)",
+      "76800 Started(2)",
+      "86400 Ended(2)",
+      "86880 Started(1)",
+      "96000 Ended(1)",
+      "105600 Started(3)",
+      "105600 Started(4)",
+      "109440 Ended(3)"
+    ]
+  },
+  "a key that comes later, and the rest": {
+    "flows": {
+      "wbs-paging-zone-1": "374400 frames 00ecf497e808d0f4",
+      "wbs-paging-zone-10": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-11": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-12": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-13": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-14": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-15": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-16": "374400 frames 54cd71b9ab6863a9",
+      "wbs-paging-zone-2": "374400 frames e89b32492352e0d3",
+      "wbs-paging-zone-3": "374400 frames ef157c71accc6636",
+      "wbs-paging-zone-4": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-5": "374400 frames 7bfd9ac5dc21ea33",
+      "wbs-paging-zone-6": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-7": "374400 frames 54cd71b9ab6863a9",
+      "wbs-paging-zone-8": "374400 frames 4e8d4ba11ff452a0",
+      "wbs-paging-zone-9": "374400 frames 4e8d4ba11ff452a0"
+    },
+    "waits": "[10ms, 20ms]",
+    "events": [
+      "14400 Started(1)",
+      "76800 Cut(1, 2)",
+      "76800 Started(2)",
+      "86400 Ended(2)",
+      "86880 Started(1)",
+      "96000 Ended(1)",
+      "105600 Started(3)",
+      "105600 Started(4)",
+      "109440 Ended(3)"
+    ]
+  }
+}

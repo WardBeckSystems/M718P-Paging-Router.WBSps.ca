@@ -1,0 +1,103 @@
+// Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).
+//! The blocks of the worker in a run that is the same each time: each sample and its place, compared with
+//! `tests/golden/recorded-blocks.json` (XTM.WBSps.ca#301).
+//!
+//! The test gives the clock (wbs-pass-proof `TestClock`).
+//!
+//! A meant change of the sound: `WBS_GOLDEN_BLESS=1 cargo test -p wbs-paging recorded`, then commit the file. The whole
+//! recording: `WBS_RECORD_FILE=<file>`.
+
+use super::{key_flow, Worker};
+use crate::lock;
+use crate::router::{bits, Page, Source};
+use serde_json::{json, Map, Value};
+use std::sync::Arc;
+use std::time::Duration;
+use wbs_pass_proof::{Noise, Recording, TestClock};
+use wbs_rackio::block_loop::BlockWorker;
+
+/// The time between two passes, and its frames at 48 kHz.
+const STEP: Duration = Duration::from_millis(10);
+const STEP_FRAMES: usize = 480;
+
+/// The router with its sources, driven by the test.
+struct Room {
+    worker: Worker,
+    sources: Vec<Noise>,
+    recording: Recording,
+    pass: usize,
+    waits: Vec<Duration>,
+}
+
+impl Room {
+    /// Does `passes` recorded passes.
+    fn run(&mut self, passes: usize) {
+        for _pass in 0..passes {
+            TestClock::advance(STEP);
+            self.pass += 1;
+            // The sources rest one pass in seven, and give their frames on the next.
+            if !self.pass.is_multiple_of(7) {
+                for source in &mut self.sources {
+                    source.write(if self.pass % 7 == 1 { 2 * STEP_FRAMES } else { STEP_FRAMES });
+                }
+            }
+            let wait = self.worker.pass();
+            if self.waits.last() != Some(&wait) {
+                self.waits.push(wait);
+            }
+            self.recording.take();
+        }
+    }
+
+    /// Gives the digest of the outputs until now, the waits that the worker asked for and the events of the router.
+    fn result(&self) -> Value {
+        let events: Vec<String> = lock().router.events.iter().map(|(time, event)| format!("{time} {event:?}")).collect();
+        json!({"flows": self.recording.digests(), "waits": format!("{:?}", self.waits), "events": events})
+    }
+}
+
+#[test]
+fn the_recorded_blocks_are_the_same() {
+    TestClock::start_again();
+    let sources = vec![Noise::new("test-desk", 2, 0.3), Noise::new("test-safety", 1, 0.2), Noise::new(&key_flow(2), 1, 0.1)];
+    let worker = Worker::new(TestClock::now);
+    let mut recording = Recording::new("wbs-paging-zone-");
+    recording.follow();
+    let mut room = Room { worker, sources, recording, pass: 0, waits: Vec::new() };
+    let mut results = Map::new();
+    let request = |page: Page| lock().router.request(page);
+
+    room.run(30);
+    results.insert("the intercom key of zone 3".into(), room.result());
+
+    let desk = request(Page::new("DESK", Source::Live("test-desk".into()), bits(&[1, 2, 3]), 3, true));
+    room.run(130);
+    results.insert("a page with its chime".into(), room.result());
+
+    let safety = request(Page::new("SAFETY", Source::Live("test-safety".into()), bits(&[2]), 1, false));
+    room.run(20);
+    lock().router.release(safety);
+    room.run(20);
+    lock().router.release(desk);
+    room.run(20);
+    results.insert("a page that was cut in".into(), room.result());
+
+    let message: Vec<f32> = (0..4_000).map(|index| (index % 100) as f32 / 200.0).collect();
+    request(Page::new("DOORS", Source::Message(Arc::new(message)), bits(&[7, 16]), 4, false));
+    request(Page::new("LOST", Source::Live("test-missing".into()), bits(&[8]), 4, false));
+    room.run(20);
+    results.insert("a message and a flow that is not there".into(), room.result());
+
+    lock().router.queue.clear();
+    lock().router.active.clear();
+    // The key of zone 5 comes later: it is found within a second. Then all is silent, and the worker rests.
+    room.sources = vec![Noise::new(&key_flow(4), 1, 0.1)];
+    room.run(120);
+    room.sources.clear();
+    room.run(420);
+    results.insert("a key that comes later, and the rest".into(), room.result());
+
+    room.recording.write_file();
+    let golden = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/recorded-blocks.json");
+    Recording::check(&golden, &Value::Object(results));
+}

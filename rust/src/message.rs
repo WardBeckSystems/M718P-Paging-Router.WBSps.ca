@@ -44,7 +44,7 @@ pub fn list() -> Vec<String> {
 
 /// Decodes message `name` (a file name in the folder, no path) to mono at `rate`. Why: a page plays it from memory.
 pub fn load(name: &str, rate: u32) -> Result<Vec<f32>, String> {
-    if name.contains('/') || name.contains('\\') || name.starts_with('.') {
+    if name.contains('/') || name.contains('\\') || name.contains(':') || name.starts_with('.') {
         return Err(format!("message '{name}': a file name in the messages folder"));
     }
     decode(&messages_folder().join(name), rate)
@@ -93,8 +93,17 @@ pub fn decode(path: &Path, rate: u32) -> Result<Vec<f32>, String> {
         samples.copy_interleaved_ref(audio);
         mono.extend(samples.samples().chunks(channels).map(|frame| frame.iter().sum::<f32>() / channels as f32));
     }
+    if !RATES.contains(&source_rate) {
+        return Err(format!("{}: a sample rate of {source_rate} Hz is not played", path.display()));
+    }
     Ok(if source_rate == rate { mono } else { resample(&mono, source_rate, rate) })
 }
+
+/// The sample rates of a file that is played, in hertz.
+///
+/// Why: a file is made longer by the ratio of the rates, in memory. a header that says 1 hertz makes a file of some megabytes
+/// 48000 times as long, and that ends the whole Tap.
+const RATES: std::ops::RangeInclusive<u32> = 4_000..=768_000;
 
 /// Changes the rate of mono from `from` to `to`, linear. Why: messages recorded at 44.1 kilohertz play at 48 kilohertz.
 fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
@@ -116,6 +125,26 @@ fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
 
 #[cfg(test)]
 mod tests {
+    /// A file that says it has a rate no audio has is refused before it is made longer.
+    #[test]
+    fn a_file_with_no_real_rate_is_refused() {
+        let wav = |rate: u32| {
+            let (samples, mut bytes) = ([0u8; 9_600], Vec::new());
+            for part in [&b"RIFF"[..], &(36 + samples.len() as u32).to_le_bytes(), b"WAVEfmt ", &16u32.to_le_bytes(), &1u16.to_le_bytes(), &1u16.to_le_bytes(), &rate.to_le_bytes(), &(rate.saturating_mul(2)).to_le_bytes(), &2u16.to_le_bytes(), &16u16.to_le_bytes(), b"data", &(samples.len() as u32).to_le_bytes(), &samples] {
+                bytes.extend_from_slice(part);
+            }
+            let path = std::env::temp_dir().join(format!("wbs-decode-rate-pages-{}-{rate}.wav", std::process::id()));
+            std::fs::write(&path, bytes).unwrap();
+            let decoded = super::decode(&path, 48_000);
+            let _ = std::fs::remove_file(&path);
+            decoded
+        };
+        assert!(wav(44_100).is_ok());
+        for rate in [1, 100, 3_999] {
+            assert!(wav(rate).is_err_and(|error| error.contains("sample rate")), "{rate}");
+        }
+    }
+
     #[test]
     fn resamples_to_length_and_refuses_paths() {
         assert_eq!(super::resample(&vec![0.0f32; 44_100], 44_100, 48_000).len(), 48_000);

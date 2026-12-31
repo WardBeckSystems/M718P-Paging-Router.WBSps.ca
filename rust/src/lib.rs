@@ -122,6 +122,8 @@ fn page_json(page: &Page, now: u64, played: Option<u64>) -> Value {
 
 /// GET /api/paging. Why: the faces, the tallies' readers and the tests read it.
 pub fn status() -> Value {
+    // Read before the lock is taken: it looks at the disk, and the audio thread waits for the lock.
+    let messages = message::list();
     let paging = lock();
     let router = &paging.router;
     let zones: Vec<Value> = (0..ZONES)
@@ -135,7 +137,7 @@ pub fn status() -> Value {
         "stations": paging.stations.iter().enumerate().map(|(index, station)| json!({"n": index + 1, "name": station.name, "src": station.source, "group": station.group,
             "zones": numbers(station.zones), "priority": station.priority, "chime": station.chime, "talk": station.page.is_some(), "page": station.page})).collect::<Vec<_>>(),
         "groups": paging.groups.iter().map(|(name, zones)| json!({"name": name, "zones": numbers(*zones)})).collect::<Vec<_>>(),
-        "messages": message::list(),
+        "messages": messages,
         "events": router.events.iter().rev().take(16).map(|(time, event)| json!({"t": (*time as f64 / RATE as f64 * 10.0).round() / 10.0, "what": format!("{event:?}")})).collect::<Vec<_>>(),
         "timeout_s": paging.timeout_seconds,
     })

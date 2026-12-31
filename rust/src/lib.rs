@@ -120,26 +120,58 @@ fn page_json(page: &Page, now: u64, played: Option<u64>) -> Value {
            "played_s": played.map(|samples| (samples as f64 / RATE as f64 * 10.0).round() / 10.0)})
 }
 
+/// What a GET tells of the router and the stations.
+struct Snapshot {
+    stations: Vec<Station>,
+    groups: Vec<(String, u16)>,
+    timeout_seconds: f64,
+    /// The pages that play, each with the samples it has played, and the pages that wait.
+    active: Vec<(Page, u64)>,
+    queue: Vec<Page>,
+    /// The newest events, the last one first.
+    events: Vec<(u64, router::Event)>,
+    now: u64,
+    busy: u16,
+    zone_priorities: [Option<u8>; ZONES],
+}
+
+impl Snapshot {
+    /// Why a copy: the audio thread waits for the lock of `paging`, so it is held for the copy only.
+    fn of(paging: &Paging) -> Snapshot {
+        let router = &paging.router;
+        Snapshot {
+            stations: paging.stations.clone(),
+            groups: paging.groups.clone(),
+            timeout_seconds: paging.timeout_seconds,
+            active: router.active.iter().map(|active| (active.page.clone(), active.position)).collect(),
+            queue: router.queue.clone(),
+            events: router.events.iter().rev().take(16).cloned().collect(),
+            now: router.now,
+            busy: router.busy(),
+            zone_priorities: std::array::from_fn(|zone| router.zone_priority(zone)),
+        }
+    }
+}
+
 /// GET /api/paging. Why: the faces, the tallies' readers and the tests read it.
 pub fn status() -> Value {
-    // Read before the lock is taken: it looks at the disk, and the audio thread waits for the lock.
+    // Read before the lock is taken: it looks at the disk.
     let messages = message::list();
-    let paging = lock();
-    let router = &paging.router;
+    let copy = Snapshot::of(&lock());
     let zones: Vec<Value> = (0..ZONES)
-        .map(|zone| json!({"n": zone + 1, "flow": zone_flow(zone), "busy": router.busy() & (1 << zone) != 0, "priority": router.zone_priority(zone),
-                        "page": router.active.iter().find(|active| active.page.zones & (1 << zone) != 0).map(|active| active.page.id)}))
+        .map(|zone| json!({"n": zone + 1, "flow": zone_flow(zone), "busy": copy.busy & (1 << zone) != 0, "priority": copy.zone_priorities[zone],
+                        "page": copy.active.iter().find(|(page, _)| page.zones & (1 << zone) != 0).map(|(page, _)| page.id)}))
         .collect();
     json!({
         "zones": zones,
-        "active": router.active.iter().map(|active| page_json(&active.page, router.now, Some(active.position))).collect::<Vec<_>>(),
-        "queue": router.queue.iter().map(|page| page_json(page, router.now, None)).collect::<Vec<_>>(),
-        "stations": paging.stations.iter().enumerate().map(|(index, station)| json!({"n": index + 1, "name": station.name, "src": station.source, "group": station.group,
+        "active": copy.active.iter().map(|(page, position)| page_json(page, copy.now, Some(*position))).collect::<Vec<_>>(),
+        "queue": copy.queue.iter().map(|page| page_json(page, copy.now, None)).collect::<Vec<_>>(),
+        "stations": copy.stations.iter().enumerate().map(|(index, station)| json!({"n": index + 1, "name": station.name, "src": station.source, "group": station.group,
             "zones": numbers(station.zones), "priority": station.priority, "chime": station.chime, "talk": station.page.is_some(), "page": station.page})).collect::<Vec<_>>(),
-        "groups": paging.groups.iter().map(|(name, zones)| json!({"name": name, "zones": numbers(*zones)})).collect::<Vec<_>>(),
+        "groups": copy.groups.iter().map(|(name, zones)| json!({"name": name, "zones": numbers(*zones)})).collect::<Vec<_>>(),
         "messages": messages,
-        "events": router.events.iter().rev().take(16).map(|(time, event)| json!({"t": (*time as f64 / RATE as f64 * 10.0).round() / 10.0, "what": format!("{event:?}")})).collect::<Vec<_>>(),
-        "timeout_s": paging.timeout_seconds,
+        "events": copy.events.iter().map(|(time, event)| json!({"t": (*time as f64 / RATE as f64 * 10.0).round() / 10.0, "what": format!("{event:?}")})).collect::<Vec<_>>(),
+        "timeout_s": copy.timeout_seconds,
     })
 }
 
@@ -285,18 +317,22 @@ pub fn post(body: &Map<String, Value>) -> Result<Value, String> {
 
 /// The devices: the router (its zone flows) and each station. Why: the Tap's device list and the signal map.
 pub fn devices() -> Vec<wbs_plugin::Device> {
-    let paging = lock();
+    // The audio thread waits for this lock: it is held for the copy only.
+    let (stations, is_active) = {
+        let paging = lock();
+        (paging.stations.clone(), !paging.router.active.is_empty())
+    };
     let mut devices = vec![wbs_plugin::Device {
         id: "paging".into(),
         label: "M718P PAGING ROUTER".into(),
         kind: "paging-router".into(),
-        on: !paging.router.active.is_empty(),
+        on: is_active,
         writes: (0..ZONES).map(zone_flow).collect(),
         reads: (0..ZONES).map(|zone| format!("wbs-coms-zone{}", zone + 1)).collect(),
         endpoints: vec!["/api/paging".into()],
         ..Default::default()
     }];
-    devices.extend(paging.stations.iter().enumerate().map(|(index, station)| wbs_plugin::Device {
+    devices.extend(stations.iter().enumerate().map(|(index, station)| wbs_plugin::Device {
         id: format!("paging-station-{}", index + 1),
         label: format!("PAGE {} {}", index + 1, station.name),
         kind: "page-station".into(),

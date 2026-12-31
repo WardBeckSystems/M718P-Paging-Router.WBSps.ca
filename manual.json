@@ -57,7 +57,7 @@
         },
         {
           "name": "TALK",
-          "does": "Sends the page while you hold it.",
+          "does": "Sends the page while you hold it. The space bar and Enter do the same when the key has the keyboard. A tap does not leave it on.",
           "match": [
             "[data-pg-talk]"
           ]

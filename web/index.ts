@@ -22,6 +22,7 @@
  */
 
 import { tapBase } from '../../src/core/tap-base';
+import { tapOrHold } from '../../src/core/tap-or-hold';
 import { ShownTimer } from '../../src/modules/visible-loop';
 import { dotName } from '../../src/views/xtm/lib/dot-name';
 import { openDotKeyboard } from '../../src/views/xtm/lib/dot-keyboard';
@@ -67,8 +68,6 @@ export class PagingView {
   private messageIndex = 0;
   private messageGroup = 'ALL';
   private messagePriority = 3;
-  /** The station whose TALK is held (pointer down). */
-  private held: number | null = null;
 
   constructor(private element: HTMLElement) {}
 
@@ -77,24 +76,14 @@ export class PagingView {
     this.timer.watch(this.element);
     this.render();
     this.element.addEventListener('click', (event) => this.click(event));
-    // TALK: held while the pointer is down (touch too: touch-action none on the key)
-    this.element.addEventListener('pointerdown', (event) => {
-      const talkKey = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-pg-talk]');
-      if (!talkKey || talkKey.disabled) return;
-      event.preventDefault();
-      talkKey.setPointerCapture?.(event.pointerId);
-      this.held = +talkKey.dataset.pgTalk!;
-      void this.post({ station: this.held, talk: true });
+    // TALK: on only while it is held, by a pointer or by Space / Enter (the console's one rule for held keys, XTM issue
+    // 405). A cancelled pointer, a hidden page and a closed page let it go; a tap never leaves a microphone open.
+    tapOrHold(this.element, (target) => {
+      const talkKey = target.closest<HTMLButtonElement>('[data-pg-talk]');
+      if (!talkKey || talkKey.disabled) return null;
+      const station = +talkKey.dataset.pgTalk!;
+      return { name: `paging/station/${station}/talk`, manner: 'hold_only', lit: false, turn: (on) => this.post({ station, talk: on }) };
     });
-    const up = (): void => {
-      if (this.held === null) return;
-      const station = this.held;
-      this.held = null;
-      void this.post({ station, talk: false });
-    };
-    this.element.addEventListener('pointerup', up);
-    this.element.addEventListener('pointercancel', up);
-    this.element.addEventListener('lostpointercapture', up);
     return this;
   }
 

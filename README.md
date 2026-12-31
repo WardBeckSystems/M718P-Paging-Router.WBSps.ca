@@ -97,7 +97,7 @@ A zone plays one page at a time. Your page waits until all its zones are free, t
 | 5 | **LIVE** | Lights green while the zones hear this station. |
 | 6 | **QUEUE** | Lights amber while the page waits for its zones. |
 | 7 | **CHIME** | Plays two notes before the voice. It is on at the start. |
-| 8 | **TALK** | Sends the page while you hold it. |
+| 8 | **TALK** | Sends the page while you hold it. The space bar and Enter do the same when the key has the keyboard. A tap does not leave it on. |
 
 #### How to make a live page
 

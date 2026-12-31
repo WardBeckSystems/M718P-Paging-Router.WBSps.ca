@@ -67,6 +67,155 @@ flowchart LR
 The **M718P Paging Router** of the Ward-Beck XTM: eight page stations to the sixteen PA zones of a venue, by priority.
 It has a queue, a chime before the page, and stored messages. The Ward-Beck Audio Tap runs it (`/api/paging`).
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+- M718P Page Station
+- M718P Paging Zones
+- M718P Stored Messages
+
+### M718P Page Station
+
+#### What it is for
+
+The Page Station speaks into loudspeaker zones. Hold one key and your voice goes to all zones of the picked group. There are eight stations; station 8 is SAFETY and has priority 1.
+
+#### How it works
+
+A zone plays one page at a time. Your page waits until all its zones are free, then the chime plays and you speak. When more pages wait, the highest priority goes first, then the oldest. A page that waits more than 30 s is dropped. A live page stops after 120 s. Each of the 16 zones is a flow that you send to its loudspeakers.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Name** | Shows the name of the station, 8 characters at most. Click it to write a name. |
+| 2 | **ZONES** | Shows the group of zones that this station speaks to. It starts at ALL. Click it to pick a group. |
+| 3 | **MIC** | Shows the flow that the station takes as its microphone. Click it to pick a flow, or NONE. |
+| 4 | **PRIORITY** | Sets how important the page is: 1 is the highest and is red, 4 is the lowest. It starts at 3. |
+| 5 | **LIVE** | Lights green while the zones hear this station. |
+| 6 | **QUEUE** | Lights amber while the page waits for its zones. |
+| 7 | **CHIME** | Plays two notes before the voice. It is on at the start. |
+| 8 | **TALK** | Sends the page while you hold it. |
+
+#### How to make a live page
+
+1. Click MIC and pick your microphone.
+2. Click ZONES and pick the group.
+3. Push PRIORITY 3.
+4. Hold TALK.
+5. Wait for the two notes and the green LIVE lamp.
+6. Speak.
+7. Release TALK.
+
+**Result:** The zones hear the chime and your words, and LIVE goes out.
+
+#### How to send an emergency page
+
+1. Go to the SAFETY station, or push PRIORITY 1.
+2. Pick ALL at ZONES.
+3. Hold TALK and speak after the chime.
+
+**Result:** Every lower page in these zones stops at once and your page is heard.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| QUEUE is lit and LIVE stays dark. | Another page uses one of your zones. | Keep TALK held. The page starts when the zones are free, or is dropped after 30 s. |
+| LIVE is green, but no voice comes out. | MIC is empty, or the flow is silent. | Click MIC and pick the flow of your microphone. |
+| Your page stopped in the middle. | A page of priority 1 cut it, or it was longer than 120 s. | Keep TALK held to wait again, or push TALK again. |
+
+#### Good to know
+
+- Keep priority 1 for life safety, because it cuts every lower page in its zones.
+
+### M718P Paging Zones
+
+#### What it is for
+
+This module shows which loudspeaker zones have a page now, and how many pages wait. It can also end all pages.
+
+#### How it works
+
+Each lamp is one zone. A green lamp has a normal page and a red lamp has a page of priority 1. The module only watches the stations and the stored messages, apart from its CLEAR key.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **QUEUE** | Shows how many pages wait and how many are live. It shows IDLE when there are none. |
+| 2 | **Zone lamps** | Show zones 1 to 16: green for a page, red for priority 1, dark for a free zone. |
+| 3 | **CLEAR** | Ends every page, live or waiting. |
+
+#### How to stop all pages
+
+1. Look at the lamps to see which zones have a page.
+2. Push CLEAR.
+3. Make sure that all lamps are dark.
+
+**Result:** All zones are free and QUEUE shows IDLE.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| A lamp is lit, but the zone is silent. | The flow of the zone does not go to its loudspeakers. | Send the flow wbs-paging-zone with the number of the zone to the loudspeakers. |
+| A page starts again after CLEAR. | Somebody pushed TALK or PLAY again. | Look at the LIVE lamps to find the station. |
+| CLEAR also ended a safety page. | CLEAR ends all priorities. | Make the safety page again at once. |
+
+### M718P Stored Messages
+
+#### What it is for
+
+This module plays recorded messages into the loudspeaker zones, for example a closing message. The words are the same each time and nobody needs a microphone.
+
+#### How it works
+
+The messages are sound files in the folder Music/Paging of your home folder. You step to a file, pick the zones and the priority, and push PLAY. The chime always plays first, then the message plays once. The same waiting rules apply as for a page station. A message that is cut by priority 1 starts again from its beginning.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **MESSAGE** | Shows the name of the picked message. NO MSG means that the folder has no files. |
+| 2 | **BACK** | Goes to the message before. |
+| 3 | **NEXT** | Goes to the next message. |
+| 4 | **ZONES** | Shows the group of zones. It starts at ALL. Click it to pick a group. |
+| 5 | **PRIORITY** | Sets how important the message is, from 1 to 4. It starts at 3. |
+| 6 | **PLAY** | Plays the message once, after the chime. |
+
+#### How to add a message and play it
+
+1. Put the sound file in the folder Music/Paging.
+2. Push NEXT until MESSAGE shows its name.
+3. Click ZONES and pick the group.
+4. Push PRIORITY 3.
+5. Push PLAY.
+
+**Result:** The zones play the chime and the message, and their lamps light at PAGING ZONES.
+
+#### How to stop a message
+
+1. Go to the PAGING ZONES module.
+2. Push CLEAR.
+
+**Result:** The message stops. All other pages stop too.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| MESSAGE shows NO MSG. | The folder Music/Paging is empty or does not exist. | Make the folder and put a sound file in it. |
+| PLAY does not start the message. | The zones have another page, so the message waits. | Look at QUEUE on PAGING ZONES and wait. |
+| The message starts again by itself. | A page of priority 1 cut it. | Wait, or push CLEAR to end it. |
+
+#### Good to know
+
+- Keep priority 1 for life safety, because it cuts every lower page in its zones.
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->

@@ -1,0 +1,261 @@
+{
+  "modules": [
+    {
+      "model": "M718P",
+      "name": "Page Station",
+      "purpose": "The Page Station speaks into loudspeaker zones. Hold one key and your voice goes to all zones of the picked group. There are eight stations; station 8 is SAFETY and has priority 1.",
+      "works": "A zone plays one page at a time. Your page waits until all its zones are free, then the chime plays and you speak. When more pages wait, the highest priority goes first, then the oldest. A page that waits more than 30 s is dropped. A live page stops after 120 s. Each of the 16 zones is a flow that you send to its loudspeakers.",
+      "controls": [
+        {
+          "name": "Name",
+          "does": "Shows the name of the station, 8 characters at most. Click it to write a name.",
+          "match": [
+            "[data-pg-name]"
+          ]
+        },
+        {
+          "name": "ZONES",
+          "does": "Shows the group of zones that this station speaks to. It starts at ALL. Click it to pick a group.",
+          "match": [
+            "[data-pg-zones]"
+          ]
+        },
+        {
+          "name": "MIC",
+          "does": "Shows the flow that the station takes as its microphone. Click it to pick a flow, or NONE.",
+          "match": [
+            "[data-pg-src]"
+          ]
+        },
+        {
+          "name": "PRIORITY",
+          "does": "Sets how important the page is: 1 is the highest and is red, 4 is the lowest. It starts at 3.",
+          "match": [
+            "[data-pg-p]"
+          ]
+        },
+        {
+          "name": "LIVE",
+          "does": "Lights green while the zones hear this station.",
+          "match": [
+            ".pg-lamps .ir-led-green"
+          ]
+        },
+        {
+          "name": "QUEUE",
+          "does": "Lights amber while the page waits for its zones.",
+          "match": [
+            ".pg-lamps .ir-led-amber"
+          ]
+        },
+        {
+          "name": "CHIME",
+          "does": "Plays two notes before the voice. It is on at the start.",
+          "match": [
+            "[data-pg-chime]"
+          ]
+        },
+        {
+          "name": "TALK",
+          "does": "Sends the page while you hold it.",
+          "match": [
+            "[data-pg-talk]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "make a live page",
+          "steps": [
+            "Click MIC and pick your microphone.",
+            "Click ZONES and pick the group.",
+            "Push PRIORITY 3.",
+            "Hold TALK.",
+            "Wait for the two notes and the green LIVE lamp.",
+            "Speak.",
+            "Release TALK."
+          ],
+          "result": "The zones hear the chime and your words, and LIVE goes out."
+        },
+        {
+          "title": "send an emergency page",
+          "steps": [
+            "Go to the SAFETY station, or push PRIORITY 1.",
+            "Pick ALL at ZONES.",
+            "Hold TALK and speak after the chime."
+          ],
+          "result": "Every lower page in these zones stops at once and your page is heard."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "QUEUE is lit and LIVE stays dark.",
+          "cause": "Another page uses one of your zones.",
+          "remedy": "Keep TALK held. The page starts when the zones are free, or is dropped after 30 s."
+        },
+        {
+          "sign": "LIVE is green, but no voice comes out.",
+          "cause": "MIC is empty, or the flow is silent.",
+          "remedy": "Click MIC and pick the flow of your microphone."
+        },
+        {
+          "sign": "Your page stopped in the middle.",
+          "cause": "A page of priority 1 cut it, or it was longer than 120 s.",
+          "remedy": "Keep TALK held to wait again, or push TALK again."
+        }
+      ],
+      "notes": [
+        "Keep priority 1 for life safety, because it cuts every lower page in its zones."
+      ]
+    },
+    {
+      "model": "M718P",
+      "name": "Paging Zones",
+      "purpose": "This module shows which loudspeaker zones have a page now, and how many pages wait. It can also end all pages.",
+      "works": "Each lamp is one zone. A green lamp has a normal page and a red lamp has a page of priority 1. The module only watches the stations and the stored messages, apart from its CLEAR key.",
+      "controls": [
+        {
+          "name": "QUEUE",
+          "does": "Shows how many pages wait and how many are live. It shows IDLE when there are none.",
+          "match": [
+            "nothing waits",
+            ".pg-scr"
+          ]
+        },
+        {
+          "name": "Zone lamps",
+          "does": "Show zones 1 to 16: green for a page, red for priority 1, dark for a free zone.",
+          "match": [
+            ".pg-zone"
+          ]
+        },
+        {
+          "name": "CLEAR",
+          "does": "Ends every page, live or waiting.",
+          "match": [
+            "[data-pg-clear]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "stop all pages",
+          "steps": [
+            "Look at the lamps to see which zones have a page.",
+            "Push CLEAR.",
+            "Make sure that all lamps are dark."
+          ],
+          "result": "All zones are free and QUEUE shows IDLE."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "A lamp is lit, but the zone is silent.",
+          "cause": "The flow of the zone does not go to its loudspeakers.",
+          "remedy": "Send the flow wbs-paging-zone with the number of the zone to the loudspeakers."
+        },
+        {
+          "sign": "A page starts again after CLEAR.",
+          "cause": "Somebody pushed TALK or PLAY again.",
+          "remedy": "Look at the LIVE lamps to find the station."
+        },
+        {
+          "sign": "CLEAR also ended a safety page.",
+          "cause": "CLEAR ends all priorities.",
+          "remedy": "Make the safety page again at once."
+        }
+      ]
+    },
+    {
+      "model": "M718P",
+      "name": "Stored Messages",
+      "purpose": "This module plays recorded messages into the loudspeaker zones, for example a closing message. The words are the same each time and nobody needs a microphone.",
+      "works": "The messages are sound files in the folder Music/Paging of your home folder. You step to a file, pick the zones and the priority, and push PLAY. The chime always plays first, then the message plays once. The same waiting rules apply as for a page station. A message that is cut by priority 1 starts again from its beginning.",
+      "controls": [
+        {
+          "name": "MESSAGE",
+          "does": "Shows the name of the picked message. NO MSG means that the folder has no files.",
+          "match": [
+            ".pg-scr:not([data-pg-zones])"
+          ]
+        },
+        {
+          "name": "BACK",
+          "does": "Goes to the message before.",
+          "match": [
+            "[data-pg-msg=\"-1\"]"
+          ]
+        },
+        {
+          "name": "NEXT",
+          "does": "Goes to the next message.",
+          "match": [
+            "[data-pg-msg=\"1\"]"
+          ]
+        },
+        {
+          "name": "ZONES",
+          "does": "Shows the group of zones. It starts at ALL. Click it to pick a group.",
+          "match": [
+            "[data-pg-zones]"
+          ]
+        },
+        {
+          "name": "PRIORITY",
+          "does": "Sets how important the message is, from 1 to 4. It starts at 3.",
+          "match": [
+            "[data-pg-mp]"
+          ]
+        },
+        {
+          "name": "PLAY",
+          "does": "Plays the message once, after the chime.",
+          "match": [
+            "[data-pg-play]"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "add a message and play it",
+          "steps": [
+            "Put the sound file in the folder Music/Paging.",
+            "Push NEXT until MESSAGE shows its name.",
+            "Click ZONES and pick the group.",
+            "Push PRIORITY 3.",
+            "Push PLAY."
+          ],
+          "result": "The zones play the chime and the message, and their lamps light at PAGING ZONES."
+        },
+        {
+          "title": "stop a message",
+          "steps": [
+            "Go to the PAGING ZONES module.",
+            "Push CLEAR."
+          ],
+          "result": "The message stops. All other pages stop too."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "MESSAGE shows NO MSG.",
+          "cause": "The folder Music/Paging is empty or does not exist.",
+          "remedy": "Make the folder and put a sound file in it."
+        },
+        {
+          "sign": "PLAY does not start the message.",
+          "cause": "The zones have another page, so the message waits.",
+          "remedy": "Look at QUEUE on PAGING ZONES and wait."
+        },
+        {
+          "sign": "The message starts again by itself.",
+          "cause": "A page of priority 1 cut it.",
+          "remedy": "Wait, or push CLEAR to end it."
+        }
+      ],
+      "notes": [
+        "Keep priority 1 for life safety, because it cuts every lower page in its zones."
+      ]
+    }
+  ]
+}

@@ -78,6 +78,32 @@ impl Page {
     }
 }
 
+impl Page {
+    /// Gives the flow of a live page. Why: the engine opens it when the page starts.
+    pub fn live_flow(&self) -> Option<&str> {
+        match &self.source {
+            Source::Live(flow) => Some(flow),
+            Source::Message(_) => None,
+        }
+    }
+}
+
+/// The sound of each zone for one block. Its buffers stay from block to block, so that a block allocates nothing
+/// (WardBeckSystems/WBSps.ca-Site-building-tools#64).
+#[derive(Default)]
+pub struct ZoneBlocks {
+    samples: [Vec<f64>; ZONES],
+    /// The zones that a page plays in, as bits.
+    played: u16,
+}
+
+impl ZoneBlocks {
+    /// Gives the sound of zone `zone` (0 …), or None when no page plays there.
+    pub fn zone(&self, zone: usize) -> Option<&Vec<f64>> {
+        (self.played & (1 << zone) != 0).then(|| &self.samples[zone])
+    }
+}
+
 /// A page that plays: its place in its sound and its two chime tones.
 pub struct Active {
     /// the page itself
@@ -138,6 +164,9 @@ pub struct Router {
     /// samples since the router started
     pub now: u64,
     next: u64,
+    /// The block of one page, and the pages that ended in it. Kept from block to block.
+    samples: Vec<f64>,
+    ended: Vec<u64>,
 }
 
 /// Gives the zones of a list of zone numbers (1 … 16) as bits. Why: the API names zones by number.
@@ -177,11 +206,18 @@ impl Router {
         }
     }
 
-    /// Gives the events since the last call, oldest first, for the log.
+    /// Tells if an event waits for the log.
+    pub fn has_not_logged(&self) -> bool {
+        !self.not_logged.is_empty()
+    }
+
+    /// Puts the events since the last call, oldest first, into `taken`, for the log. The router goes on with the list that
+    /// was in `taken`, emptied, so that its room stays.
     ///
     /// Why a list of its own: `events` keeps its newest 64 only, so its length does not tell what is new.
-    pub fn take_not_logged(&mut self) -> Vec<(u64, Event)> {
-        std::mem::take(&mut self.not_logged)
+    pub fn take_not_logged(&mut self, taken: &mut Vec<(u64, Event)>) {
+        taken.clear();
+        std::mem::swap(&mut self.not_logged, taken);
     }
 
     fn log(&mut self, event: Event) {
@@ -207,15 +243,24 @@ impl Router {
     /// Why: called at the start of each block, so a priority-1 page is heard within one block.
     pub fn schedule(&mut self) {
         let now = self.now;
-        let (gone, keep): (Vec<Page>, Vec<Page>) = self.queue.drain(..).partition(|page| now.saturating_sub(page.queued) > page.timeout);
-        self.queue = keep;
-        for page in gone {
-            self.log(Event::TimedOut(page.id));
+        let mut waiting = 0;
+        while waiting < self.queue.len() {
+            let page = &self.queue[waiting];
+            if now.saturating_sub(page.queued) > page.timeout {
+                let gone = self.queue.remove(waiting);
+                self.log(Event::TimedOut(gone.id));
+            } else {
+                waiting += 1;
+            }
         }
-        self.queue.sort_by_key(|page| (page.priority, page.queued, page.id));
-        // priority 1: the pages in its way go back to the queue
-        let urgent: Vec<(u64, u16)> = self.queue.iter().filter(|page| page.priority == 1).map(|page| (page.id, page.zones)).collect();
-        for (id, zones) in urgent {
+        // The key has the identifier of the page, so no two are the same.
+        self.queue.sort_unstable_by_key(|page| (page.priority, page.queued, page.id));
+        // priority 1: the pages in its way go back to the queue, behind those that wait now
+        for place in 0..self.queue.len() {
+            let Page { id, zones, priority, .. } = self.queue[place];
+            if priority != 1 {
+                continue;
+            }
             let mut index = 0;
             while index < self.active.len() {
                 if self.active[index].page.priority > 1 && self.active[index].page.zones & zones != 0 {
@@ -230,7 +275,7 @@ impl Router {
                 }
             }
         }
-        self.queue.sort_by_key(|page| (page.priority, page.queued, page.id));
+        self.queue.sort_unstable_by_key(|page| (page.priority, page.queued, page.id));
         let mut claimed = 0u16;
         let mut index = 0;
         while index < self.queue.len() {
@@ -249,13 +294,29 @@ impl Router {
     /// Plays `sample_count` samples: each zone's sound (None: no page, the zone is free), after `schedule`.
     /// `read(flow, sample_count)` gives a live page's next samples of its flow (mono).
     ///
-    /// Why: the engine writes each zone's flow from it; the tests read it directly.
+    /// Why: the tests read it directly. The engine uses `block_into`, which allocates nothing.
     pub fn block(&mut self, sample_count: usize, mut read: impl FnMut(&str, usize) -> Vec<f64>) -> Vec<Option<Vec<f64>>> {
+        let mut blocks = ZoneBlocks::default();
+        let fill = |flow: &str, samples: &mut [f64]| {
+            let values = read(flow, samples.len());
+            for (sample, value) in samples.iter_mut().zip(values) {
+                *sample = value;
+            }
+        };
+        self.block_into(sample_count, fill, &mut blocks);
+        (0..ZONES).map(|zone| blocks.zone(zone).cloned()).collect()
+    }
+
+    /// Does the work of `block` into the buffers of `blocks`. `read(flow, samples)` writes a live page's next samples of its
+    /// flow (mono) over the silence in `samples`.
+    pub fn block_into(&mut self, sample_count: usize, mut read: impl FnMut(&str, &mut [f64]), blocks: &mut ZoneBlocks) {
         self.schedule();
-        let mut zones_out: Vec<Option<Vec<f64>>> = vec![None; ZONES];
-        let mut ended = Vec::new();
-        for active in self.active.iter_mut() {
-            let mut samples = vec![0.0; sample_count];
+        blocks.played = 0;
+        let Router { active: playing, samples, ended, .. } = self;
+        ended.clear();
+        for active in playing.iter_mut() {
+            samples.clear();
+            samples.resize(sample_count, 0.0);
             let chime_length = active.chime_length();
             // the chime, then the source
             let mut filled = 0;
@@ -277,10 +338,8 @@ impl Router {
                     Source::Live(flow) => {
                         let cap = active.page.length.unwrap_or(LONGEST_LIVE).min(LONGEST_LIVE);
                         let take = (body as u64).min(cap.saturating_sub(at)) as usize;
-                        let read_samples = read(flow, body);
-                        for (sample, value) in samples[filled..filled + take].iter_mut().zip(read_samples) {
-                            *sample = value;
-                        }
+                        read(flow, &mut samples[filled..]);
+                        samples[filled + take..].fill(0.0);
                         done = at + take as u64 >= cap || !active.page.held;
                     }
                     Source::Message(message) => {
@@ -303,21 +362,21 @@ impl Router {
                 }
             }
             active.position += sample_count as u64;
-            for (zone, zone_samples) in zones_out.iter_mut().enumerate() {
-                if active.page.zones & (1 << zone) != 0 {
-                    *zone_samples = Some(samples.clone());
-                }
+            for zone in (0..ZONES).filter(|zone| active.page.zones & (1 << zone) != 0) {
+                blocks.samples[zone].clear();
+                blocks.samples[zone].extend_from_slice(samples);
             }
+            blocks.played |= active.page.zones;
             if done {
                 ended.push(active.page.id);
             }
         }
-        for id in ended {
+        for index in 0..self.ended.len() {
+            let id = self.ended[index];
             self.active.retain(|active| active.page.id != id);
             self.log(Event::Ended(id));
         }
         self.now += sample_count as u64;
-        zones_out
     }
 }
 
